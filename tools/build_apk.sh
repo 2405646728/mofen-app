@@ -15,8 +15,8 @@ if [ -z "$KS_PASS" ]; then
   exit 1
 fi
 
-VERSION_CODE=3
-VERSION_NAME="1.2.0"
+VERSION_CODE=4
+VERSION_NAME="1.2.1"
 
 rm -rf "$BUILD"
 mkdir -p "$BUILD/classes" "$BUILD/gen" "$BUILD/dex"

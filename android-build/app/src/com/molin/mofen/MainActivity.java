@@ -26,6 +26,10 @@ import android.webkit.ValueCallback;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.CheckBox;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import org.json.JSONObject;
@@ -44,6 +48,8 @@ public class MainActivity extends Activity {
      */
     private static final String UPDATE_URL =
             "https://raw.githubusercontent.com/2405646728/mofen-app/main/update.json";
+    private static final String UPDATE_PREFS = "mofen_update";
+    private static final String KEY_SKIP_VERSION = "skip_version";
 
     private WebView webView;
     private long updateDownloadId = -1L;
@@ -277,7 +283,7 @@ public class MainActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (Exception e) {
-            return "1.2.0";
+            return "1.2.1";
         }
     }
 
@@ -324,7 +330,8 @@ public class MainActivity extends Activity {
                     runOnUiThread(new Runnable() {
                         @Override public void run() {
                             if (remoteCode > localCode && apkUrl.startsWith("https://")) {
-                                showUpdateDialog(remoteName, notes, apkUrl);
+                                if (!manual && remoteCode <= getSkipVersion()) return;
+                                showUpdateDialog(manual, remoteCode, remoteName, notes, apkUrl);
                             } else if (manual) {
                                 Toast.makeText(MainActivity.this, "已经是最新版本", Toast.LENGTH_SHORT).show();
                             }
@@ -345,19 +352,76 @@ public class MainActivity extends Activity {
         }).start();
     }
 
-    private void showUpdateDialog(String name, String notes, final String apkUrl) {
-        String title = name == null || name.isEmpty() ? "发现新版本" : "发现新版本 " + name;
-        String message = notes == null || notes.isEmpty() ? "有新版本可用，建议更新。" : notes;
-        new AlertDialog.Builder(this)
+    private int getSkipVersion() {
+        return getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE).getInt(KEY_SKIP_VERSION, 0);
+    }
+
+    private void saveSkipVersion(int versionCode) {
+        getSharedPreferences(UPDATE_PREFS, MODE_PRIVATE).edit()
+                .putInt(KEY_SKIP_VERSION, versionCode).apply();
+    }
+
+    private int dp(int value) {
+        return Math.round(getResources().getDisplayMetrics().density * value);
+    }
+
+    private void showUpdateDialog(final boolean manual, final int remoteCode,
+                                  String name, String notes, final String apkUrl) {
+        String displayName = (name == null || name.isEmpty()) ? "新版本" : name;
+        String title = "发现新版本 " + displayName;
+        String noteText = (notes == null || notes.isEmpty())
+                ? "有新版本可用，建议更新。" : notes;
+        String message = "当前版本：" + getAppVersionName()
+                + "\n\n本次更新：\n" + noteText;
+
+        ScrollView scroll = new ScrollView(this);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(24), dp(4), dp(24), 0);
+
+        TextView messageView = new TextView(this);
+        messageView.setText(message);
+        messageView.setTextSize(14);
+        messageView.setTextColor(Color.rgb(35, 35, 35));
+        messageView.setLineSpacing(dp(3), 1f);
+        box.addView(messageView);
+
+        final CheckBox skipBox;
+        if (!manual) {
+            skipBox = new CheckBox(this);
+            skipBox.setText("这次更新不再提醒");
+            skipBox.setTextSize(13);
+            skipBox.setPadding(0, dp(12), 0, 0);
+            box.addView(skipBox);
+        } else {
+            skipBox = null;
+        }
+        scroll.addView(box);
+
+        final AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(title)
-                .setMessage(message)
+                .setView(scroll)
                 .setPositiveButton("立即更新", new DialogInterface.OnClickListener() {
-                    @Override public void onClick(DialogInterface dialog, int which) {
+                    @Override public void onClick(DialogInterface d, int which) {
                         downloadUpdate(apkUrl);
                     }
                 })
-                .setNegativeButton("以后再说", null)
-                .show();
+                .setNegativeButton("下次更新", new DialogInterface.OnClickListener() {
+                    @Override public void onClick(DialogInterface d, int which) {
+                        if (!manual && skipBox != null && skipBox.isChecked()) {
+                            saveSkipVersion(remoteCode);
+                        }
+                    }
+                })
+                .create();
+        dialog.setOnCancelListener(new DialogInterface.OnCancelListener() {
+            @Override public void onCancel(DialogInterface d) {
+                if (!manual && skipBox != null && skipBox.isChecked()) {
+                    saveSkipVersion(remoteCode);
+                }
+            }
+        });
+        dialog.show();
     }
 
     private void downloadUpdate(final String apkUrl) {

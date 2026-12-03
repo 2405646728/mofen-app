@@ -17,5 +17,5 @@ injection = (
 out = proto[:style_end] + injection + proto[style_end:]
 
 dest = ROOT / "android-build/app/assets/app.html"
-dest.write_text(out, encoding="utf-8")
+dest.write_text(out, encoding="utf-8", newline="\n")
 print("wrote", dest, len(out), "chars")

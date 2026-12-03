@@ -85,8 +85,14 @@
   }
 
   .app{position:relative;flex:1;min-height:0;z-index:1}
-  .view{position:absolute;inset:0;display:none;flex-direction:column}
-  .view.is-active{display:flex;animation:viewIn .5s cubic-bezier(.2,.8,.2,1) both}
+  .view{position:absolute;inset:0;display:none;flex-direction:column;background:#F7F6F3}
+  .view.is-active{display:flex;animation:viewIn .5s cubic-bezier(.2,.8,.2,1) both;z-index:2}
+  .view.is-leaving{display:flex;pointer-events:none;z-index:1}
+  .view.is-active.enter-right{animation:viewEnterRight .46s cubic-bezier(.2,.8,.2,1) both}
+  .view.is-active.enter-left{animation:viewEnterLeft .46s cubic-bezier(.2,.8,.2,1) both}
+  .view.is-active.enter-left .key{animation:none!important}
+  .view.is-leaving.leave-left{animation:viewLeaveLeft .46s cubic-bezier(.2,.8,.2,1) both}
+  .view.is-leaving.leave-right{animation:viewLeaveRight .46s cubic-bezier(.2,.8,.2,1) both}
 
   /* header */
   .app-header{
@@ -752,6 +758,10 @@
   @keyframes sweep{0%{transform:translateX(-130%)}100%{transform:translateX(130%)}}
   @keyframes listIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
   @keyframes viewIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes viewEnterRight{from{transform:translate3d(26px,0,0)}to{transform:translate3d(0,0,0)}}
+  @keyframes viewEnterLeft{from{transform:translate3d(-26px,0,0)}to{transform:translate3d(0,0,0)}}
+  @keyframes viewLeaveLeft{from{opacity:1;transform:translate3d(0,0,0)}to{opacity:0;transform:translate3d(-20px,0,0)}}
+  @keyframes viewLeaveRight{from{opacity:1;transform:translate3d(0,0,0)}to{opacity:0;transform:translate3d(20px,0,0)}}
   @keyframes onboardIn{from{opacity:0;transform:translateX(9px)}to{opacity:1;transform:translateX(0)}}
   @keyframes spark{
     0%{transform:translate(0,0) scale(.4);opacity:0}
@@ -1771,7 +1781,7 @@ html.safe-tight .calc-main > .primary-btn{height:42px!important;font-size:13.5px
             </div>
 
             <div class="update-footer">
-              <span>MOLIN · 版本 <b id="appVersion">1.2.0</b></span>
+              <span>MOLIN · 版本 <b id="appVersion">1.2.1</b></span>
               <div class="footer-actions">
                 <button type="button" id="showGuideBtn">使用说明</button>
                 <button type="button" id="checkUpdateBtn">检查更新</button>
@@ -2125,6 +2135,7 @@ html.safe-tight .calc-main > .primary-btn{height:42px!important;font-size:13.5px
         els.productHero.style.setProperty('--ty', 0);
       }
       if(flipping) finishFlip();
+      finishTabVisual();
       updatePrice();
     }
     if(announce) showToast(on ? '动效已开启' : '动效已关闭');
@@ -3001,14 +3012,49 @@ html.safe-tight .calc-main > .primary-btn{height:42px!important;font-size:13.5px
   els.showGuideBtn.addEventListener('click', function(){ showOnboarding(0); });
 
   /* ---------- 页签 ---------- */
-  function setTab(tab){
-    els.viewCalc.classList.toggle('is-active', tab === 'calc');
-    els.viewRecords.classList.toggle('is-active', tab === 'records');
+  var currentTab = 'calc';
+  var tabTimer = null;
+  function syncTabUI(tab){
     $$('.tab').forEach(function(b){
       b.classList.toggle('is-on', b.getAttribute('data-tab') === tab);
     });
     els.tabPill.classList.toggle('is-records', tab === 'records');
+  }
+  function resetTabViews(){
+    [els.viewCalc, els.viewRecords].forEach(function(v){
+      v.classList.remove('is-active','is-leaving','enter-right','enter-left','leave-right','leave-left');
+    });
+  }
+  function finishTabVisual(){
+    if(tabTimer){ clearTimeout(tabTimer); tabTimer = null; }
+    resetTabViews();
+    els.viewCalc.classList.toggle('is-active', currentTab === 'calc');
+    els.viewRecords.classList.toggle('is-active', currentTab === 'records');
+  }
+  function setTab(tab){
+    if(tab === currentTab) return;
+    var oldView = currentTab === 'calc' ? els.viewCalc : els.viewRecords;
+    var newView = tab === 'calc' ? els.viewCalc : els.viewRecords;
+    currentTab = tab;
     if(tab === 'records'){ renderRecords(); refreshCloudUI(); }
+    syncTabUI(tab);
+
+    if(!motionOn()){
+      if(tabTimer){ clearTimeout(tabTimer); tabTimer = null; }
+      resetTabViews();
+      newView.classList.add('is-active');
+      return;
+    }
+
+    if(tabTimer){ clearTimeout(tabTimer); tabTimer = null; }
+    resetTabViews();
+    var dir = tab === 'records' ? 'right' : 'left';
+    oldView.classList.add('is-active','is-leaving', dir === 'right' ? 'leave-left' : 'leave-right');
+    newView.classList.add('is-active', dir === 'right' ? 'enter-right' : 'enter-left');
+    tabTimer = setTimeout(function(){
+      oldView.classList.remove('is-active','is-leaving','leave-left','leave-right');
+      tabTimer = null;
+    }, 500);
   }
   $$('.tab').forEach(function(b){
     b.addEventListener('click', function(){ setTab(b.getAttribute('data-tab')); });
