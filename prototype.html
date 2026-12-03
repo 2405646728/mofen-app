@@ -1,0 +1,2999 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>MOLIN · 磨粉算价</title>
+<script>
+(function(){
+  try{
+    var saved = localStorage.getItem('mofen_motion_v1');
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if(saved === 'off' || (saved === null && reduce)) document.documentElement.classList.add('motion-off');
+  }catch(e){}
+})();
+</script>
+<style>
+  :root{
+    --ink:#F5F1E6;
+    --muted:#A5B2A7;
+    --muted-2:#78867C;
+    --gold:#D0AF72;
+    --gold-bright:#F0D8A6;
+    --emerald:#38B985;
+    --emerald-soft:#9BEBC7;
+    --amber:#E0AD66;
+    --coral:#E29A82;
+    --bg:#0A1610;
+    --glass:rgba(255,255,255,.065);
+    --glass-2:rgba(255,255,255,.1);
+    --line:rgba(255,255,255,.11);
+    --gold-line:rgba(208,175,114,.24);
+    --mono:ui-monospace,"SFMono-Regular","Cascadia Mono","Consolas",monospace;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0}
+  body{
+    min-height:100vh;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:44px 20px 28px;
+    background:
+      radial-gradient(1100px 760px at 50% -8%, rgba(38,116,78,.34), transparent 62%),
+      radial-gradient(950px 650px at 86% 102%, rgba(138,104,48,.18), transparent 65%),
+      #050806;
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",sans-serif;
+  }
+  .stage{display:flex;flex-direction:column;align-items:center;gap:16px}
+  .phone{
+    position:relative;isolation:isolate;overflow:hidden;overflow:clip;
+    width:390px;height:844px;
+    display:flex;flex-direction:column;
+    background:var(--bg);
+    border:9px solid #0B0D0B;
+    border-radius:50px;
+    box-shadow:
+      0 60px 120px rgba(0,0,0,.72),
+      0 20px 46px rgba(0,0,0,.5),
+      0 0 70px rgba(38,120,83,.12),
+      0 0 0 1px rgba(208,175,114,.2),
+      inset 0 0 0 1px rgba(255,255,255,.06);
+  }
+  .statusbar{
+    flex:0 0 44px;height:44px;position:relative;z-index:5;
+    display:flex;align-items:center;justify-content:space-between;
+    padding:0 24px;background:transparent;
+    color:#DAD4C5;font-size:13px;font-weight:600;letter-spacing:.2px;
+  }
+  .sb-icons{display:flex;align-items:center;gap:6px;color:#DAD4C5}
+
+  /* ambient */
+  .ambient{
+    position:absolute;inset:0;z-index:0;overflow:hidden;
+    background:
+      radial-gradient(120% 90% at 50% -12%, rgba(38,110,76,.5), transparent 58%),
+      linear-gradient(180deg,#0B1811 0%,#07100B 100%);
+  }
+  .blob{position:absolute;border-radius:50%;filter:blur(54px);will-change:transform}
+  .blob-a{width:280px;height:280px;left:-110px;top:110px;background:radial-gradient(circle,#1C7A51,transparent 68%);opacity:.5;animation:driftA 28s ease-in-out infinite alternate}
+  .blob-b{width:300px;height:300px;right:-130px;top:-20px;background:radial-gradient(circle,#82622E,transparent 70%);opacity:.28;animation:driftB 36s ease-in-out infinite alternate}
+  .blob-c{width:260px;height:260px;left:32%;bottom:-120px;background:radial-gradient(circle,#146040,transparent 70%);opacity:.35;animation:driftC 32s ease-in-out infinite alternate}
+  .grain{
+    position:absolute;inset:0;opacity:.055;pointer-events:none;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.55'/%3E%3C/svg%3E");
+    background-size:140px 140px;
+  }
+
+  .app{position:relative;flex:1;min-height:0;z-index:1}
+  .view{position:absolute;inset:0;display:none;flex-direction:column}
+  .view.is-active{display:flex;animation:viewIn .5s cubic-bezier(.2,.8,.2,1) both}
+
+  /* header */
+  .app-header{
+    flex:0 0 auto;
+    padding:5px 20px 8px;
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+  }
+  .brand{display:flex;align-items:center;gap:9px;min-width:0}
+  .brand-mark{
+    flex:0 0 auto;width:30px;height:30px;border-radius:50%;
+    display:grid;place-items:center;
+    border:1px solid rgba(201,168,106,.42);
+    background:radial-gradient(120% 120% at 30% 20%, rgba(201,168,106,.13), transparent 65%);
+    color:var(--gold-bright);font-size:12px;font-weight:600;
+    font-family:"Songti SC","STSong","SimSun",serif;
+    box-shadow:0 0 18px rgba(201,168,106,.08), inset 0 0 0 1px rgba(255,255,255,.04);
+  }
+  .brand-text{min-width:0}
+  .brand-text h1{margin:0;font-size:19px;line-height:1.15;letter-spacing:.8px;font-weight:700;color:var(--ink);white-space:nowrap}
+  .brand-text p{
+    margin:2px 0 0;display:flex;align-items:center;gap:5px;
+    font-family:var(--mono);font-size:7.5px;font-weight:500;letter-spacing:1.35px;
+    color:var(--muted-2);text-transform:uppercase;white-space:nowrap;
+  }
+  .mini-dot{width:3px;height:3px;border-radius:50%;background:var(--gold);box-shadow:0 0 6px rgba(201,168,106,.7)}
+
+  .motion-toggle{
+    flex:0 0 auto;appearance:none;border:1px solid rgba(255,255,255,.09);
+    height:30px;padding:0 8px 0 9px;border-radius:999px;
+    display:flex;align-items:center;gap:7px;
+    background:rgba(255,255,255,.035);color:var(--muted-2);
+    font-family:var(--mono);font-size:7.5px;font-weight:600;letter-spacing:.8px;
+    cursor:pointer;transition:border-color .25s ease, color .25s ease, background .25s ease;
+  }
+  .motion-toggle.is-on{color:var(--gold);border-color:rgba(201,168,106,.22);background:rgba(201,168,106,.055)}
+  .mt-label{white-space:nowrap}
+  .mt-track{
+    position:relative;display:block;width:28px;height:15px;border-radius:99px;
+    background:rgba(255,255,255,.11);
+    transition:background .3s ease, box-shadow .3s ease;
+  }
+  .mt-thumb{
+    position:absolute;top:2px;left:2px;width:11px;height:11px;border-radius:50%;
+    background:#728076;
+    transition:transform .32s cubic-bezier(.2,1.2,.3,1), background .3s ease, box-shadow .3s ease;
+  }
+  .motion-toggle.is-on .mt-track{background:rgba(56,185,133,.2);box-shadow:inset 0 0 0 1px rgba(56,185,133,.32)}
+  .motion-toggle.is-on .mt-thumb{transform:translateX(13px);background:var(--gold-bright);box-shadow:0 0 9px rgba(233,209,156,.65)}
+
+  /* ============ calculator ============ */
+  .calc-main{
+    flex:1;min-height:0;
+    display:flex;flex-direction:column;gap:7px;
+    padding:0 20px 8px;
+    overflow-y:auto;scrollbar-width:none;
+  }
+  .calc-main::-webkit-scrollbar{display:none}
+
+  /* product hero */
+  .product-hero{
+    flex:0 0 auto;position:relative;height:122px;
+    perspective:1200px;
+    user-select:none;touch-action:pan-y;cursor:grab;
+  }
+  .product-hero.is-flipping{cursor:grabbing}
+  .product-stage{
+    position:relative;width:100%;height:100%;
+    transform-style:preserve-3d;
+    transition:transform .8s cubic-bezier(.2,1.08,.3,1);
+    will-change:transform;
+  }
+  .product-stage.flip-next{transform:rotateY(180deg)}
+  .product-stage.flip-prev{transform:rotateY(-180deg)}
+  .product-stage.no-anim{transition:none}
+  .product-face{
+    position:absolute;inset:0;overflow:hidden;
+    display:flex;align-items:center;
+    border-radius:22px;
+    background:linear-gradient(145deg,rgba(33,60,43,.92),rgba(9,20,13,.98));
+    border:1px solid rgba(208,175,114,.26);
+    box-shadow:
+      0 18px 38px rgba(0,0,0,.38),
+      0 0 34px rgba(56,185,133,.055),
+      inset 0 1px 0 rgba(255,255,255,.085);
+    backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  }
+  .product-face.back{transform:rotateY(180deg)}
+  .ph-bg{position:absolute;inset:0;pointer-events:none;background:
+    radial-gradient(240px 160px at 92% 8%, var(--glow), transparent 72%),
+    linear-gradient(115deg,rgba(255,255,255,.035),transparent 54%);
+  }
+  .ph-bg::before{
+    content:"";position:absolute;inset:0;
+    background-image:linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px);
+    background-size:100% 15px;
+    -webkit-mask-image:linear-gradient(90deg,#000,transparent 58%);
+    mask-image:linear-gradient(90deg,#000,transparent 58%);
+    opacity:.6;
+  }
+  .ph-info{
+    position:relative;z-index:2;flex:1;min-width:0;height:100%;
+    padding-left:16px;padding-right:8px;
+    display:flex;flex-direction:column;justify-content:center;
+    transform:translate3d(calc(var(--tx,0) * 2px),calc(var(--ty,0) * 2px),0);
+    transition:transform .35s ease-out;
+  }
+  .ph-kicker{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    margin-bottom:4px;
+    font-family:var(--mono);font-size:7.5px;font-weight:600;letter-spacing:1.5px;
+    color:var(--gold);text-transform:uppercase;white-space:nowrap;
+  }
+  .ph-kicker .ph-index{color:var(--muted);letter-spacing:1px}
+  .ph-name{
+    margin:0 0 4px;
+    font-size:27px;line-height:1.12;font-weight:700;letter-spacing:1.2px;
+    color:var(--ink);text-shadow:0 2px 18px rgba(0,0,0,.35);
+    white-space:nowrap;
+  }
+  .ph-rate{display:flex;align-items:baseline;gap:2px;color:var(--muted);font-size:10.5px;letter-spacing:.2px}
+  .ph-rate .ph-cur{color:var(--gold);font-size:9px}
+  .ph-rate b{color:var(--gold-bright);font-size:17px;font-weight:700;letter-spacing:0;margin:0 1px}
+  .ph-rate .ph-unit{font-size:9.5px;color:var(--muted-2);white-space:nowrap}
+  .ph-bottom{
+    width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;
+    margin-top:9px;
+  }
+  .ph-dots{display:flex;align-items:center;gap:2px}
+  .ph-dot{
+    width:15px;height:15px;padding:0;border:0;background:transparent;
+    display:flex;align-items:center;justify-content:center;cursor:pointer;
+  }
+  .ph-dot span{
+    display:block;width:4px;height:2px;border-radius:4px;
+    background:rgba(255,255,255,.16);
+    transition:width .35s cubic-bezier(.2,1,.3,1), background .35s ease, box-shadow .35s ease;
+  }
+  .ph-dot.is-on span{width:15px;background:var(--gold-bright);box-shadow:0 0 9px rgba(233,209,156,.55)}
+  .ph-swipe{
+    display:flex;align-items:center;gap:4px;
+    font-family:var(--mono);font-size:7px;letter-spacing:1.2px;
+    color:#829086;white-space:nowrap;
+  }
+  .ph-swipe svg{width:11px;height:11px;color:var(--gold)}
+  .ph-pic-wrap{
+    position:absolute;right:12px;top:50%;z-index:1;
+    width:104px;height:104px;
+    transform:translateY(-50%) translate3d(calc(var(--tx,0) * -5px),calc(var(--ty,0) * -5px),0);
+    display:flex;align-items:center;justify-content:center;
+    transition:transform .35s ease-out;
+  }
+  .ph-pic-wrap::before{
+    content:"";position:absolute;inset:-20px;border-radius:50%;
+    background:radial-gradient(circle,var(--glow),transparent 66%);
+    filter:blur(10px);opacity:.8;
+  }
+  .ph-ring{
+    position:absolute;inset:-4px;border-radius:50%;
+    background:conic-gradient(from 10deg,transparent 0deg,rgba(240,216,166,.95) 34deg,transparent 96deg,transparent 214deg,rgba(240,216,166,.38) 270deg,transparent 338deg);
+    -webkit-mask:radial-gradient(circle,transparent 83%,#000 84%);
+    mask:radial-gradient(circle,transparent 83%,#000 84%);
+    animation:spin 18s linear infinite;
+  }
+  .ph-pic{
+    position:relative;z-index:1;
+    width:94px;height:94px;border-radius:50%;
+    background:var(--pic);
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:
+      0 12px 30px rgba(0,0,0,.45),
+      inset 0 0 0 1px rgba(255,255,255,.2),
+      inset 0 -12px 24px rgba(90,66,32,.12);
+    animation:floatY 7s ease-in-out infinite;
+  }
+  .ph-pic svg{width:86px;height:86px;display:block;filter:saturate(.82) contrast(1.04) sepia(.05)}
+  .ph-pic::after{
+    content:"";position:absolute;inset:0;border-radius:50%;
+    box-shadow:inset 0 0 20px rgba(0,0,0,.16),inset 0 1px 0 rgba(255,255,255,.3);
+    pointer-events:none;
+  }
+  .ph-sweep{
+    position:absolute;inset:0;z-index:4;pointer-events:none;
+    background:linear-gradient(105deg,transparent 28%,rgba(233,209,156,.14) 48%,rgba(255,255,255,.06) 52%,transparent 68%);
+    transform:translateX(-130%);
+  }
+  .product-hero.is-flipping .ph-sweep{animation:sweep .85s cubic-bezier(.3,.6,.2,1) both}
+
+  /* price panel */
+  .price-panel{
+    position:relative;overflow:hidden;flex:0 0 auto;
+    border-radius:22px;padding:14px 18px 13px;
+    background:linear-gradient(160deg,rgba(27,61,42,.9),rgba(8,18,12,.97));
+    border:1px solid rgba(208,175,114,.26);
+    box-shadow:
+      0 16px 34px rgba(0,0,0,.34),
+      0 0 30px rgba(56,185,133,.045),
+      inset 0 1px 0 rgba(255,255,255,.08);
+  }
+  .price-panel::before{
+    content:"";position:absolute;left:0;top:16px;bottom:16px;width:2px;
+    background:linear-gradient(180deg,transparent,var(--gold),transparent);
+    opacity:.72;
+  }
+  .price-glow{
+    position:absolute;right:-46px;bottom:-74px;width:210px;height:210px;border-radius:50%;
+    background:radial-gradient(circle,rgba(56,185,133,.20),transparent 64%);
+    filter:blur(8px);animation:breathe 8s ease-in-out infinite;
+    pointer-events:none;
+  }
+  .price-top{position:relative;display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .price-kicker{
+    display:flex;align-items:baseline;gap:6px;
+    font-size:8px;font-weight:600;letter-spacing:1.5px;color:var(--gold);
+    font-family:var(--mono);text-transform:uppercase;
+  }
+  .price-kicker em{font-style:normal;color:var(--muted-2);font-size:7px;letter-spacing:1.2px}
+  .cash-tag{
+    font-family:var(--mono);font-size:7px;letter-spacing:.9px;
+    color:var(--gold);white-space:nowrap;
+    padding:3px 7px;border-radius:999px;
+    background:rgba(201,168,106,.07);
+    border:1px solid rgba(201,168,106,.19);
+  }
+  .price-amount{
+    position:relative;display:flex;align-items:baseline;gap:3px;
+    margin:1px 0 0;line-height:1.03;font-variant-numeric:tabular-nums;
+  }
+  .price-amount .yen{font-size:20px;font-weight:600;color:var(--gold);transform:translateY(-3px)}
+  #priceMain{
+    font-size:58px;font-weight:700;letter-spacing:-1.6px;color:var(--ink);
+    white-space:nowrap;
+  }
+  @supports ((-webkit-background-clip:text) or (background-clip:text)){
+    #priceMain{
+      background:linear-gradient(100deg,#F6F1E6 14%,#E9D19C 40%,#F6F1E6 58%,#E9D19C 84%);
+      background-size:220% 100%;
+      -webkit-background-clip:text;background-clip:text;
+      -webkit-text-fill-color:transparent;color:var(--ink);
+      animation:shimmer 7s linear infinite;
+    }
+  }
+  .price-amount.is-bump{animation:amountBump .38s cubic-bezier(.2,.8,.2,1)}  .price-sub{
+    position:relative;min-height:14px;font-size:10.5px;color:var(--muted);
+    letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    font-variant-numeric:tabular-nums;
+  }
+  .price-sub b{color:var(--gold-bright);font-weight:600}
+  .price-sub .sep{margin:0 5px;color:var(--muted-2)}
+  .price-sub.sub-in{animation:subIn .4s cubic-bezier(.2,.8,.2,1) both}
+
+  /* payment */
+  .pay-seg{
+    position:relative;flex:0 0 auto;height:44px;
+    display:grid;grid-template-columns:1fr 1fr;
+    padding:4px;border-radius:15px;
+    background:rgba(255,255,255,.055);
+    border:1px solid var(--line);
+    overflow:hidden;
+  }
+  .pay-pill{
+    position:absolute;top:4px;bottom:4px;left:4px;
+    width:calc(50% - 4px);border-radius:11px;
+    background:linear-gradient(145deg,rgba(56,185,133,.24),rgba(15,77,52,.52));
+    border:1px solid rgba(56,185,133,.38);
+    box-shadow:0 0 22px rgba(56,185,133,.16),inset 0 1px 0 rgba(255,255,255,.10);
+    transition:transform .42s cubic-bezier(.2,1.18,.3,1),background .3s ease,border-color .3s ease,box-shadow .3s ease;
+  }
+  .pay-seg.is-unpaid .pay-pill{
+    transform:translateX(100%);
+    background:linear-gradient(145deg,rgba(215,164,95,.24),rgba(104,67,24,.5));
+    border-color:rgba(215,164,95,.4);
+    box-shadow:0 0 22px rgba(215,164,95,.16),inset 0 1px 0 rgba(255,255,255,.1);
+  }
+  .pay-opt{
+    position:relative;z-index:1;appearance:none;border:0;background:transparent;
+    display:flex;align-items:center;justify-content:center;gap:5px;
+    font-family:inherit;font-size:12px;font-weight:600;letter-spacing:.4px;
+    color:#8D9C91;cursor:pointer;transition:color .3s ease;
+  }  .pay-opt svg{width:13px;height:13px;opacity:.6;transition:opacity .3s ease}
+  .pay-opt.is-on{color:var(--ink)}
+  .pay-opt.is-on svg{opacity:1}
+  .pay-opt[data-paid="true"].is-on svg{color:var(--emerald-soft)}
+  .pay-opt[data-paid="false"].is-on svg{color:var(--gold-bright)}
+
+  /* weight */
+  .weight-display{
+    flex:0 0 auto;height:54px;
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    padding:6px 13px;
+    border-radius:16px;
+    background:rgba(255,255,255,.055);
+    border:1px solid var(--line);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.06);
+  }
+  .wd-left{display:flex;flex-direction:column;gap:1px;min-width:0}
+  .wd-kicker{font-family:var(--mono);font-size:7px;letter-spacing:1.4px;color:var(--gold);opacity:.75}
+  .wd-label{font-size:10px;font-weight:600;color:var(--muted);letter-spacing:.5px}
+  .wd-value{display:flex;align-items:baseline;gap:3px;min-width:0}
+  #weightDisplay{
+    max-width:180px;overflow:hidden;text-overflow:ellipsis;
+    font-size:32px;font-weight:700;letter-spacing:-1px;line-height:1;
+    color:var(--ink);font-variant-numeric:tabular-nums;
+  }
+  #weightDisplay.is-empty{color:#4F5D53}
+  #weightDisplay.is-bump{animation:weightBump .18s ease}
+  .wd-unit{font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap}
+  .wd-caret{
+    width:1.5px;height:20px;margin-left:1px;border-radius:2px;
+    background:var(--gold-bright);box-shadow:0 0 8px rgba(233,209,156,.55);
+    animation:blink 1.15s steps(2,start) infinite;
+  }
+  .wd-clear{
+    flex:0 0 auto;appearance:none;border:1px solid rgba(255,255,255,.1);
+    margin-left:4px;padding:3px 7px;border-radius:999px;
+    background:rgba(255,255,255,.05);color:var(--muted);
+    font-family:inherit;font-size:8.5px;font-weight:600;letter-spacing:.3px;cursor:pointer;
+    transition:opacity .2s ease,border-color .2s ease;
+  }
+  .wd-clear:disabled{opacity:.3;cursor:default}
+
+  /* keypad */
+  .keypad{
+    flex:0 0 auto;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;
+    user-select:none;
+  }
+  .key{
+    position:relative;overflow:hidden;appearance:none;
+    height:53px;border-radius:14px;border:1px solid rgba(255,255,255,.13);
+    background:linear-gradient(180deg,rgba(255,255,255,.105),rgba(255,255,255,.042));
+    color:var(--ink);
+    display:flex;align-items:center;justify-content:center;
+    font-family:inherit;font-size:22px;font-weight:600;
+    cursor:pointer;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.1),0 7px 16px rgba(0,0,0,.2);
+    transition:transform .09s ease,background .15s ease,border-color .15s ease;
+    animation:keyIn .55s cubic-bezier(.2,.8,.2,1) backwards;
+    animation-delay:calc(var(--i,0) * 22ms);
+  }
+  .key:active{
+    transform:scale(.952);
+    background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(255,255,255,.045));
+    border-color:rgba(233,209,156,.26);
+  }
+  .key[data-key="."]{color:var(--gold-bright);font-weight:700}
+  .key-back{color:var(--gold)}
+  .key-back svg{width:23px;height:23px}
+  .ripple{
+    position:absolute;width:12px;height:12px;margin:-6px;border-radius:50%;
+    background:radial-gradient(circle,rgba(233,209,156,.48),transparent 68%);
+    pointer-events:none;animation:ripple .58s ease-out forwards;
+  }
+
+  /* primary button */
+  .primary-btn{
+    position:relative;overflow:hidden;flex:0 0 auto;
+    width:100%;height:48px;border-radius:15px;
+    border:1px solid rgba(233,209,156,.26);
+    background:linear-gradient(100deg,#1E6B49 0%,#0F4630 54%,#186045 100%);
+    color:#F8F3E7;
+    display:flex;align-items:center;justify-content:center;gap:8px;
+    font-family:inherit;font-size:15px;font-weight:700;letter-spacing:1.4px;
+    cursor:pointer;
+    box-shadow:0 16px 32px rgba(15,70,48,.34),inset 0 1px 0 rgba(255,255,255,.14);
+    transition:transform .18s ease,box-shadow .25s ease,filter .25s ease;
+  }
+  .primary-btn::before{
+    content:"";position:absolute;top:-70%;bottom:-70%;left:-35%;width:26%;
+    transform:rotate(14deg) translateX(-260%);
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.24),transparent);
+    animation:shine 5.5s ease-in-out infinite;
+  }
+  .primary-btn:active{transform:scale(.985);filter:brightness(1.08)}
+  .primary-btn:disabled{
+    background:rgba(255,255,255,.045);border-color:rgba(255,255,255,.07);
+    color:var(--muted-2);box-shadow:none;cursor:default;
+  }
+  .primary-btn:disabled::before{display:none}
+  .primary-btn svg{width:18px;height:18px;color:var(--gold-bright)}
+  .primary-btn:disabled svg{color:var(--muted-2)}
+
+  /* ============ records ============ */
+  .app-header.records-header{align-items:flex-start;padding-top:7px;padding-bottom:9px}
+  .records-title{min-width:0}
+  .eyebrow{
+    margin:0;font-family:var(--mono);font-size:7.5px;font-weight:600;letter-spacing:1.6px;
+    color:var(--gold);text-transform:uppercase;white-space:nowrap;
+  }
+  .records-title h1{margin:2px 0 0;font-size:23px;line-height:1.15;letter-spacing:.8px;font-weight:700;color:var(--ink)}
+  .records-title > p:last-child{margin:3px 0 0;font-size:10.5px;color:var(--muted);letter-spacing:.2px}
+  .scroll{
+    flex:1;min-height:0;overflow-y:auto;
+    padding:2px 20px 24px;scrollbar-width:none;
+  }
+  .scroll::-webkit-scrollbar{display:none}
+
+  .summary-panel{
+    border-radius:20px;padding:14px 17px 15px;margin-bottom:13px;
+    background:linear-gradient(160deg,rgba(28,55,38,.82),rgba(9,19,13,.92));
+    border:1px solid rgba(208,175,114,.24);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 12px 26px rgba(0,0,0,.22);
+  }
+  .summary-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:11px}
+  .summary-top span:last-child{font-size:9.5px;color:var(--muted-2);font-variant-numeric:tabular-nums}
+  .summary-grid{display:flex}
+  .sum-col{flex:1;min-width:0;position:relative}
+  .sum-col + .sum-col{padding-left:13px}
+  .sum-col + .sum-col::before{content:"";position:absolute;left:0;top:2px;bottom:2px;width:1px;background:rgba(255,255,255,.075)}
+  .sum-label{display:block;font-size:9.5px;color:var(--muted);margin-bottom:4px;letter-spacing:.3px}
+  .sum-value{
+    display:block;font-size:23px;font-weight:700;line-height:1.1;
+    letter-spacing:-.7px;font-variant-numeric:tabular-nums;color:var(--ink);
+  }
+  .sum-value .rmb{font-size:11px;font-weight:600;margin-right:1px;opacity:.6}
+  .sum-value.paid{color:var(--emerald-soft)}
+  .sum-value.unpaid{color:var(--amber)}
+  .sum-value.count small{font-size:11px;font-weight:600;color:var(--muted);margin-left:2px;letter-spacing:0}
+
+  .filters{display:flex;gap:7px;margin:1px 0 14px}
+  .chip{
+    appearance:none;border:1px solid rgba(255,255,255,.09);
+    background:rgba(255,255,255,.035);color:var(--muted);
+    padding:6px 12px;border-radius:999px;
+    font-family:inherit;font-size:11px;font-weight:600;letter-spacing:.3px;cursor:pointer;
+    transition:background .2s ease,border-color .2s ease,color .2s ease;
+  }
+  .chip.is-on{background:rgba(201,168,106,.12);border-color:rgba(201,168,106,.35);color:var(--gold-bright)}
+
+  .demo-bar{
+    display:flex;align-items:center;justify-content:space-between;gap:8px;
+    margin-bottom:12px;padding:7px 11px;border-radius:11px;
+    background:rgba(201,168,106,.055);border:1px dashed rgba(201,168,106,.24);
+    color:#B9A77F;font-family:var(--mono);font-size:8px;letter-spacing:.4px;
+  }
+  .demo-bar button{
+    border:0;background:transparent;color:var(--gold-bright);padding:0;cursor:pointer;
+    font-family:inherit;font-size:8px;font-weight:700;text-decoration:underline;text-underline-offset:2px;
+  }
+
+  .day-head{
+    display:flex;align-items:baseline;justify-content:space-between;gap:8px;
+    padding:2px 3px 7px;color:var(--muted-2);font-size:9px;letter-spacing:.3px;
+    font-variant-numeric:tabular-nums;
+  }
+  .day-head b{font-family:var(--mono);font-size:9px;font-weight:600;letter-spacing:1.2px;color:var(--gold);margin-right:6px;text-transform:uppercase}
+
+  .record{
+    display:flex;align-items:center;gap:11px;
+    padding:12px;margin-bottom:9px;border-radius:16px;
+    background:linear-gradient(150deg,rgba(255,255,255,.075),rgba(255,255,255,.032));
+    border:1px solid rgba(255,255,255,.095);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.05);
+    touch-action:pan-y;
+  }
+  .bucket{
+    flex:0 0 auto;width:44px;height:44px;border-radius:12px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:rgba(201,168,106,.055);
+    border:1px solid rgba(201,168,106,.2);
+    color:var(--gold-bright);line-height:1;font-variant-numeric:tabular-nums;
+  }
+  .bucket b{font-size:17px;font-weight:700;letter-spacing:-.3px}
+  .bucket span{margin-top:3px;font-size:7px;font-weight:600;letter-spacing:.8px;color:#9D8C69}
+  .rec-main{flex:1;min-width:0}
+  .rec-name{font-size:15.5px;font-weight:600;letter-spacing:.4px;color:var(--ink);margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rec-meta{font-size:9.5px;color:var(--muted-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+  .type-dot{display:inline-block;width:5px;height:5px;border-radius:50%;margin-right:5px;vertical-align:1px}
+  .type-dot.ge{background:var(--emerald)}
+  .type-dot.mushu{background:var(--amber)}
+  .type-dot.jiaoshu{background:var(--coral)}
+  .type-dot.other{background:#9AA88F}
+  .rec-meta .sep{margin:0 4px;color:rgba(255,255,255,.16)}
+  .rec-right{flex:0 0 auto;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+  .rec-price{font-size:18px;font-weight:700;letter-spacing:-.3px;color:var(--ink);font-variant-numeric:tabular-nums}
+  .rec-price .rmb{font-size:9.5px;font-weight:600;color:var(--gold);margin-right:1px}
+  .status{
+    appearance:none;border:1px solid transparent;padding:2px 8px;border-radius:999px;cursor:pointer;
+    font-family:var(--mono);font-size:7.5px;font-weight:600;letter-spacing:.7px;
+    transition:border-color .2s ease,background .2s ease;
+  }
+  .status.paid{background:rgba(56,185,133,.10);border-color:rgba(56,185,133,.22);color:var(--emerald-soft)}
+  .status.unpaid{background:rgba(215,164,95,.10);border-color:rgba(215,164,95,.24);color:var(--amber)}
+  .status:active{transform:scale(.97)}
+
+  .empty{padding:42px 18px 30px;text-align:center;color:var(--muted-2)}
+  .empty-icon{
+    width:60px;height:60px;margin:0 auto 13px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    border:1px solid rgba(201,168,106,.25);color:var(--gold);
+    background:radial-gradient(circle,rgba(201,168,106,.08),transparent 70%);
+  }
+  .empty h3{margin:0 0 5px;font-size:14px;font-weight:600;color:var(--ink)}
+  .empty p{margin:0 auto;max-width:220px;font-size:10.5px;line-height:1.7}
+  .empty button{
+    margin-top:12px;border:0;background:transparent;color:var(--gold-bright);
+    font-family:inherit;font-size:11.5px;font-weight:600;cursor:pointer;
+    text-decoration:underline;text-underline-offset:3px;
+  }
+
+  /* tabbar */
+  .tabbar{
+    position:relative;z-index:4;flex:0 0 66px;height:66px;
+    display:flex;align-items:stretch;padding:8px 34px;
+    background:rgba(6,13,9,.78);
+    -webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px);
+    border-top:1px solid rgba(201,168,106,.12);
+  }
+  .tab-pill{
+    position:absolute;left:34px;top:8px;bottom:8px;
+    width:calc(50% - 34px);border-radius:14px;pointer-events:none;
+    background:rgba(255,255,255,.045);
+    border:1px solid rgba(201,168,106,.14);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.05);
+    transition:transform .42s cubic-bezier(.2,1.12,.3,1);
+  }
+  .tab-pill.is-records{transform:translateX(100%)}
+  .tab{
+    position:relative;z-index:1;flex:1;border:0;background:transparent;cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
+    color:#718075;font-family:inherit;font-size:9px;font-weight:600;letter-spacing:1.1px;
+    transition:color .3s ease;
+  }
+  .tab svg{width:21px;height:21px;transition:filter .3s ease}
+  .tab.is-on{color:var(--gold-bright)}
+  .tab.is-on svg{filter:drop-shadow(0 0 8px rgba(201,168,106,.28))}
+  .tab-ico{position:relative;display:flex;align-items:center;justify-content:center}
+  .badge{
+    position:absolute;top:-5px;right:-10px;
+    min-width:15px;height:15px;padding:0 4px;border-radius:999px;
+    background:var(--amber);color:#09110C;border:2px solid #070D09;
+    display:flex;align-items:center;justify-content:center;
+    font-family:var(--mono);font-size:8px;font-weight:700;font-style:normal;line-height:1;
+    box-shadow:0 0 10px rgba(215,164,95,.28);
+  }
+
+  /* ============ sheet ============ */
+  .sheet-layer{position:absolute;inset:0;z-index:60;pointer-events:none}
+  .sheet-layer.is-open{pointer-events:auto}
+  .sheet-backdrop{
+    position:absolute;inset:0;background:rgba(1,4,2,.62);
+    -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+    opacity:0;transition:opacity .35s ease;
+  }
+  .sheet-layer.is-open .sheet-backdrop{opacity:1}
+  .sheet{
+    position:absolute;left:0;right:0;bottom:0;max-height:90%;
+    overflow-y:auto;scrollbar-width:none;
+    padding:9px 22px 16px;
+    background:linear-gradient(180deg,rgba(16,29,21,.985),rgba(6,12,8,.995));
+    border-top:1px solid rgba(201,168,106,.26);
+    border-radius:28px 28px 0 0;
+    box-shadow:0 -28px 70px rgba(0,0,0,.55);
+    transform:translateY(105%);
+    transition:transform .55s cubic-bezier(.16,1,.3,1);
+  }
+  .sheet::-webkit-scrollbar{display:none}
+  .sheet-layer.is-open .sheet{transform:translateY(0)}
+  .sheet-grip{width:38px;height:3px;border-radius:99px;background:rgba(201,168,106,.35);margin:0 auto 13px}
+  .sheet-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin-bottom:12px}
+  .sheet-head h2{margin:0;font-size:20px;font-weight:700;letter-spacing:.6px;color:var(--ink)}
+  .sheet-head .eyebrow{font-size:7px;color:var(--muted-2)}
+  .sheet-summary{
+    display:flex;align-items:center;gap:11px;
+    padding:11px 13px;margin-bottom:15px;border-radius:15px;
+    background:rgba(255,255,255,.045);
+    border:1px solid rgba(201,168,106,.2);
+  }
+  .sheet-pic{
+    flex:0 0 auto;width:44px;height:44px;border-radius:50%;
+    background:var(--pic,#EDF3E9);
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.22),0 5px 14px rgba(0,0,0,.28);
+  }
+  .sheet-pic svg{width:40px;height:40px;display:block;filter:saturate(.85)}
+  .sheet-sum-main{flex:1;min-width:0}
+  .sheet-sum-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .sum-price{font-size:22px;font-weight:700;color:var(--gold-bright);letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+  .sheet-paid{
+    flex:0 0 auto;padding:2px 7px;border-radius:999px;border:1px solid transparent;
+    font-family:var(--mono);font-size:7px;font-weight:600;letter-spacing:.6px;white-space:nowrap;
+  }
+  .sheet-paid.paid{background:rgba(56,185,133,.10);border-color:rgba(56,185,133,.24);color:var(--emerald-soft)}
+  .sheet-paid.unpaid{background:rgba(215,164,95,.10);border-color:rgba(215,164,95,.26);color:var(--amber)}
+  .sum-meta{display:block;margin-top:2px;font-size:9.5px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .field{display:block;margin-bottom:13px}
+  .field > span{display:block;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:6px;letter-spacing:.5px}
+  .req{font-style:normal;color:var(--gold);margin-left:2px}
+  .field input{
+    width:100%;height:47px;padding:0 13px;
+    border:1px solid rgba(255,255,255,.1);border-radius:12px;
+    background:rgba(255,255,255,.04);outline:none;
+    color:var(--ink);font-family:inherit;font-size:15px;font-weight:500;
+    transition:border-color .2s ease,box-shadow .2s ease,background .2s ease;
+  }
+  .field input:focus{border-color:rgba(201,168,106,.5);background:rgba(255,255,255,.055);box-shadow:0 0 0 3px rgba(201,168,106,.09)}
+  .field input::placeholder{color:#4E5B52;font-weight:400}
+  .bucket-box{display:flex;align-items:center;gap:8px}
+  .bucket-box input{width:84px;text-align:center;font-size:18px;font-weight:700;font-variant-numeric:tabular-nums;padding:0 8px}
+  .step-btn{
+    width:45px;height:45px;flex:0 0 auto;
+    display:flex;align-items:center;justify-content:center;
+    border:1px solid rgba(255,255,255,.1);border-radius:12px;
+    background:rgba(255,255,255,.04);color:var(--gold-bright);
+    font-family:inherit;font-size:21px;font-weight:500;cursor:pointer;
+    transition:background .2s ease,border-color .2s ease;
+  }
+  .step-btn:active{background:rgba(201,168,106,.1);border-color:rgba(201,168,106,.3)}
+  .bucket-unit{font-size:11px;font-weight:600;color:var(--muted);margin-left:-2px;white-space:nowrap}
+  .sheet .primary-btn{height:50px;margin-bottom:2px}
+  .text-btn{
+    width:100%;height:40px;border:0;background:transparent;
+    color:var(--muted-2);font-family:inherit;font-size:11.5px;font-weight:600;letter-spacing:.4px;cursor:pointer;
+  }
+
+  /* toast + sparks */
+  .toast{
+    position:absolute;left:50%;top:96px;z-index:70;
+    transform:translate(-50%,-10px);opacity:0;pointer-events:none;
+    display:flex;align-items:center;gap:7px;
+    max-width:330px;padding:9px 15px 9px 11px;border-radius:999px;
+    background:rgba(10,20,14,.92);
+    border:1px solid rgba(201,168,106,.22);
+    -webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);
+    color:var(--ink);font-size:11px;font-weight:500;letter-spacing:.2px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    box-shadow:0 14px 34px rgba(0,0,0,.45),0 0 28px rgba(56,185,133,.08);
+    transition:opacity .3s ease,transform .35s cubic-bezier(.2,1.1,.3,1);
+  }
+  .toast::before{
+    content:"✓";flex:0 0 auto;width:18px;height:18px;border-radius:50%;
+    display:flex;align-items:center;justify-content:center;
+    background:rgba(56,185,133,.16);border:1px solid rgba(56,185,133,.3);
+    color:var(--emerald-soft);font-size:10px;font-weight:700;
+  }
+  .toast.is-show{opacity:1;transform:translate(-50%,0)}
+  .sparks{position:absolute;inset:0;z-index:80;pointer-events:none;overflow:hidden}
+  .sparks i{
+    position:absolute;width:3px;height:3px;border-radius:50%;
+    background:var(--gold-bright);box-shadow:0 0 8px rgba(233,209,156,.8);
+    animation:spark .85s cubic-bezier(.15,.7,.3,1) forwards;
+  }
+
+  .stage-caption{
+    margin:0;display:flex;align-items:center;gap:9px;
+    font-family:var(--mono);font-size:8px;letter-spacing:2px;color:#839086;text-transform:uppercase;
+  }
+  .stage-caption::before{content:"";width:4px;height:4px;border-radius:50%;background:var(--gold);box-shadow:0 0 8px rgba(201,168,106,.6)}
+
+  /* ============ keyframes ============ */
+  @keyframes driftA{0%{transform:translate3d(0,0,0) scale(1)}100%{transform:translate3d(42px,-28px,0) scale(1.12)}}
+  @keyframes driftB{0%{transform:translate3d(0,0,0) scale(1)}100%{transform:translate3d(-36px,34px,0) scale(1.08)}}
+  @keyframes driftC{0%{transform:translate3d(0,0,0) scale(1)}100%{transform:translate3d(24px,-40px,0) scale(1.15)}}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes floatY{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+  @keyframes shimmer{0%{background-position:0% 50%}100%{background-position:220% 50%}}
+  @keyframes breathe{0%,100%{opacity:.55;transform:scale(1)}50%{opacity:.95;transform:scale(1.08)}}
+  @keyframes amountBump{0%{transform:scale(1)}38%{transform:scale(1.035)}100%{transform:scale(1)}}
+  @keyframes subIn{from{opacity:.35;transform:translateY(2px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes weightBump{0%{transform:scale(1)}50%{transform:scale(1.05)}100%{transform:scale(1)}}
+  @keyframes blink{0%,45%{opacity:1}46%,100%{opacity:.15}}
+  @keyframes keyIn{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes ripple{0%{transform:scale(.3);opacity:.9}100%{transform:scale(5);opacity:0}}
+  @keyframes shine{0%,55%{transform:rotate(14deg) translateX(-260%)}75%,100%{transform:rotate(14deg) translateX(520%)}}
+  @keyframes sweep{0%{transform:translateX(-130%)}100%{transform:translateX(130%)}}
+  @keyframes listIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes viewIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes onboardIn{from{opacity:0;transform:translateX(9px)}to{opacity:1;transform:translateX(0)}}
+  @keyframes spark{
+    0%{transform:translate(0,0) scale(.4);opacity:0}
+    18%{opacity:1}
+    100%{transform:translate(var(--dx),var(--dy)) scale(.15);opacity:0}
+  }
+
+  /* ============ motion off ============ */
+  html.motion-off .phone *,
+  html.motion-off .phone *::before,
+  html.motion-off .phone *::after{
+    animation:none !important;
+    transition:none !important;
+  }
+  html.motion-off .ph-pic,
+  html.motion-off .ph-info,
+  html.motion-off .ph-pic-wrap{transform:none}
+  html.motion-off .ph-pic-wrap{transform:translateY(-50%)}
+  html.motion-off .ph-ring{opacity:.55}
+
+  @media (max-width:640px){
+    body{justify-content:flex-start;padding:0;background:var(--bg);min-height:100dvh}
+    .stage{gap:0;width:100%}
+    .phone{width:100%;height:100dvh;border:0;border-radius:0;box-shadow:none}
+    .stage-caption{display:none}
+    .statusbar{
+      flex-basis:calc(44px + env(safe-area-inset-top));
+      height:calc(44px + env(safe-area-inset-top));
+      padding-top:env(safe-area-inset-top);
+    }
+    .tabbar{
+      flex-basis:calc(66px + env(safe-area-inset-bottom));
+      height:calc(66px + env(safe-area-inset-bottom));
+      padding-bottom:calc(8px + env(safe-area-inset-bottom));
+    }
+    .toast{top:calc(96px + env(safe-area-inset-top))}
+  }
+  @media (max-height:900px) and (min-width:641px){
+    body{padding:20px 20px 16px}
+    .stage{gap:10px}
+    .phone{transform:scale(.9);transform-origin:center center;margin:-42px 0}
+  }
+<style id="mono-theme">
+  /* ================= MONO / 黑白高级主题 ================= */
+  :root{
+    --ink:#0B0B0B;
+    --muted:#6C6C66;
+    --muted-2:#96968F;
+    --gold:#0B0B0B;
+    --gold-bright:#0B0B0B;
+    --emerald:#0B0B0B;
+    --emerald-soft:#0B0B0B;
+    --amber:#7A7A74;
+    --coral:#8E8E87;
+    --bg:#F6F5F2;
+    --glass:#FFFFFF;
+    --glass-2:#FFFFFF;
+    --line:#E4E3DE;
+    --gold-line:#E1E0DB;
+  }
+  body{
+    background:
+      radial-gradient(1000px 700px at 50% -10%, #FFFFFF, transparent 60%),
+      radial-gradient(900px 600px at 85% 100%, #E2E1DC, transparent 65%),
+      #EAE9E4;
+    color:#0B0B0B;
+  }
+  body .phone{
+    background:#F7F6F3;
+    border-color:#0B0B0B;
+    box-shadow:
+      0 60px 120px rgba(0,0,0,.30),
+      0 20px 46px rgba(0,0,0,.16),
+      0 0 0 1px rgba(0,0,0,.10),
+      inset 0 0 0 1px rgba(255,255,255,.7);
+  }
+  body .statusbar{color:#0B0B0B}
+  body .sb-icons{color:#0B0B0B}
+  body .stage-caption{color:#77776F}
+  body .stage-caption::before{background:#0B0B0B;box-shadow:none}
+
+  /* ambient：黑白灰纸感 */
+  body .ambient{
+    background:
+      radial-gradient(120% 90% at 50% -12%, #FFFFFF, transparent 60%),
+      linear-gradient(180deg,#FAF9F6 0%,#F2F1ED 100%);
+  }
+  body .blob-a{background:radial-gradient(circle,#DEDDD8,transparent 68%);opacity:.7}
+  body .blob-b{background:radial-gradient(circle,#D0CFC9,transparent 70%);opacity:.45}
+  body .blob-c{background:radial-gradient(circle,#E8E7E2,transparent 70%);opacity:.6}
+  body .grain{opacity:.03}
+
+  /* header */
+  body .brand-mark{
+    border-color:#0B0B0B;
+    background:#0B0B0B;
+    color:#FFFFFF;
+    box-shadow:0 6px 16px rgba(0,0,0,.12);
+  }
+  body .brand-text h1{color:#0B0B0B}
+  body .brand-text p{color:#8B8B84}
+  body .mini-dot{background:#0B0B0B;box-shadow:none}
+  body .motion-toggle{
+    border-color:#DCDBD6;background:#FFFFFF;color:#77776F;
+  }
+  body .motion-toggle.is-on{color:#FFFFFF;border-color:#0B0B0B;background:#0B0B0B}
+  body .mt-track{background:#D8D7D2}
+  body .mt-thumb{background:#FFFFFF;box-shadow:0 1px 4px rgba(0,0,0,.2)}
+  body .motion-toggle.is-on .mt-track{background:#FFFFFF;box-shadow:none}
+  body .motion-toggle.is-on .mt-thumb{background:#0B0B0B;box-shadow:none}
+
+  /* 品种卡：白卡 + 灰度图 */
+  body .product-face{
+    background:#FFFFFF;
+    border:1px solid #DCDBD6;
+    box-shadow:
+      0 14px 32px rgba(0,0,0,.07),
+      inset 0 1px 0 #FFFFFF;
+  }
+  body .ph-bg{
+    background:
+      radial-gradient(230px 150px at 92% 8%, rgba(0,0,0,.035), transparent 72%),
+      linear-gradient(115deg,#FFFFFF 20%,#F6F5F1 100%);
+  }
+  body .ph-bg::before{
+    background-image:linear-gradient(rgba(0,0,0,.035) 1px,transparent 1px);
+    opacity:.45;
+  }
+  body .ph-kicker{color:#0B0B0B}
+  body .ph-kicker .ph-index{
+    background:#0B0B0B;color:#FFFFFF;
+    padding:2px 5px;border-radius:3px;
+    font-size:6.5px;line-height:1.2;letter-spacing:1px;
+  }
+  body .ph-info{max-width:204px}
+  body .ph-name{color:#0B0B0B;text-shadow:none;font-size:30px;line-height:1.1;letter-spacing:1.2px}
+  body .ph-rate{color:#6F6F68}
+  body .ph-rate .ph-cur{color:#0B0B0B}
+  body .ph-rate b{color:#0B0B0B}
+  body .ph-rate .ph-unit{color:#8E8E87}
+  body .ph-dot span{background:#D2D1CC}
+  body .ph-dot.is-on span{background:#0B0B0B;box-shadow:none}
+  body .ph-swipe{color:#8B8B84}
+  body .ph-swipe svg{color:#0B0B0B}
+  body .ph-pic-wrap{
+    border:1px solid rgba(11,11,11,.16);
+    border-radius:50%;
+  }
+  body .ph-pic-wrap::before{
+    background:radial-gradient(circle,rgba(0,0,0,.06),transparent 66%);
+    filter:blur(10px);opacity:.8;
+  }
+  body .ph-ring{
+    background:conic-gradient(from 10deg,transparent 0deg,rgba(11,11,11,.9) 34deg,transparent 96deg,transparent 214deg,rgba(11,11,11,.28) 270deg,transparent 338deg);
+    opacity:.78;
+  }
+  body .ph-pic{
+    background:#0B0B0B;
+    box-shadow:0 12px 28px rgba(0,0,0,.20),inset 0 0 0 1px rgba(255,255,255,.18);
+  }
+  body .ph-pic svg{filter:grayscale(1) invert(1) contrast(1.12)}
+  body .ph-pic::after{
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),inset 0 -12px 24px rgba(255,255,255,.04);
+  }
+  body .ph-sweep{
+    background:linear-gradient(105deg,transparent 28%,rgba(0,0,0,.07) 48%,rgba(255,255,255,.2) 52%,transparent 68%);
+  }
+
+  /* 金额面板：黑底白字 */
+  body .price-panel{
+    background:#0B0B0B;
+    border-color:#0B0B0B;
+    box-shadow:0 18px 36px rgba(0,0,0,.18),inset 0 1px 0 rgba(255,255,255,.08);
+  }
+  body .price-panel::before{
+    background:linear-gradient(180deg,transparent,rgba(255,255,255,.55),transparent);
+    opacity:.5;
+  }
+  body .price-glow{
+    background:radial-gradient(circle,rgba(255,255,255,.08),transparent 64%);
+  }
+  body .price-kicker{color:#BEBEB8}
+  body .price-kicker em{color:#71716B}
+  body .cash-tag{
+    color:#E9E9E3;
+    background:rgba(255,255,255,.06);
+    border-color:rgba(255,255,255,.22);
+  }
+  body .price-amount .yen{color:#FFFFFF}
+  body #priceMain{color:#FFFFFF}
+  @supports ((-webkit-background-clip:text) or (background-clip:text)){
+    body #priceMain{
+      background:linear-gradient(100deg,#FFFFFF 14%,#AFAFA8 40%,#FFFFFF 58%,#C9C9C3 84%);
+      background-size:220% 100%;
+      -webkit-background-clip:text;background-clip:text;
+      -webkit-text-fill-color:transparent;color:#FFFFFF;
+      animation:shimmer 7s linear infinite;
+    }
+  }
+  body .price-sub{color:#A0A09A}
+  body .price-sub b{color:#FFFFFF}
+  body .price-sub .sep{color:#5D5D57}
+
+  /* 收款：已收=黑实心，未收=白底黑框 */
+  body .pay-seg{background:#EEEDE9;border-color:#E1E0DB}
+  body .pay-pill{
+    background:#0B0B0B;border-color:#0B0B0B;
+    box-shadow:0 6px 14px rgba(0,0,0,.16);
+  }
+  body .pay-opt{color:#84847D}
+  body .pay-opt.is-on{color:#FFFFFF}
+  body .pay-opt[data-paid="true"].is-on svg{color:#FFFFFF}
+  body .pay-seg.is-unpaid .pay-pill{
+    background:#FFFFFF;border-color:#0B0B0B;
+    box-shadow:0 4px 12px rgba(0,0,0,.08);
+  }
+  body .pay-seg.is-unpaid .pay-opt.is-on{color:#0B0B0B}
+  body .pay-seg.is-unpaid .pay-opt[data-paid="false"].is-on svg{color:#0B0B0B}
+
+  /* 重量 */
+  body .weight-display{
+    background:#FFFFFF;border-color:#E1E0DB;
+    box-shadow:inset 0 1px 0 #FFFFFF,0 2px 8px rgba(0,0,0,.03);
+  }
+  body .wd-kicker{color:#8B8B84}
+  body .wd-label{color:#6F6F68}
+  body #weightDisplay{color:#0B0B0B}
+  body #weightDisplay.is-empty{color:#B6B6B0}
+  body .wd-unit{color:#6F6F68}
+  body .wd-caret{background:#0B0B0B;box-shadow:none}
+  body .wd-clear{background:#F1F0EC;border-color:#E0DFDA;color:#6F6F68}
+
+  /* 键盘：白键黑字，按下反黑 */
+  body .key{
+    background:#FFFFFF;
+    border-color:#DEDDD8;
+    color:#0B0B0B;
+    box-shadow:0 1px 0 rgba(0,0,0,.04),0 4px 10px rgba(0,0,0,.035);
+  }
+  body .key:active{
+    background:#0B0B0B;
+    color:#FFFFFF;
+    border-color:#0B0B0B;
+    box-shadow:0 0 0 1px #0B0B0B;
+  }
+  body .key[data-key="."]{color:#0B0B0B}
+  body .key-back{color:#0B0B0B}
+  body .ripple{background:radial-gradient(circle,rgba(255,255,255,.55),transparent 68%)}
+
+  /* 主按钮 */
+  body .primary-btn{
+    background:#0B0B0B;
+    border-color:#0B0B0B;
+    color:#FFFFFF;
+    box-shadow:0 14px 28px rgba(0,0,0,.18);
+  }
+  body .primary-btn svg{color:#FFFFFF}
+  body .primary-btn::before{background:linear-gradient(90deg,transparent,rgba(255,255,255,.3),transparent)}
+  body .primary-btn:disabled{
+    background:#E7E6E1;border-color:#E7E6E1;color:#9A9A94;box-shadow:none;
+  }
+  body .primary-btn:disabled svg{color:#9A9A94}
+
+  /* 记录页 */
+  body .records-title h1{color:#0B0B0B}
+  body .records-title > p:last-child{color:#6F6F68}
+  body .eyebrow{color:#0B0B0B}
+  body .summary-panel{
+    background:#0B0B0B;border-color:#0B0B0B;
+    box-shadow:0 16px 32px rgba(0,0,0,.16);
+  }
+  body .summary-top .eyebrow{color:#FFFFFF}
+  body .summary-top span:last-child{color:#989892}
+  body .sum-label{color:#A3A39D}
+  body .sum-value{color:#FFFFFF}
+  body .sum-value.paid{color:#FFFFFF}
+  body .sum-value.unpaid{color:#B9B9B3}
+  body .sum-value.count{color:#FFFFFF}
+  body .sum-col + .sum-col::before{background:rgba(255,255,255,.14)}
+  body .chip{
+    background:#FFFFFF;border-color:#DEDDD8;color:#6F6F68;
+  }
+  body .chip.is-on{background:#0B0B0B;border-color:#0B0B0B;color:#FFFFFF}
+  body .demo-bar{
+    background:#F1F0EC;border-color:#C9C8C2;color:#6F6F68;
+  }
+  body .demo-bar button{color:#0B0B0B}
+  body .day-head{color:#8B8B84}
+  body .day-head b{color:#0B0B0B}
+  body .record{
+    background:#FFFFFF;border-color:#E4E3DE;
+    box-shadow:0 3px 10px rgba(0,0,0,.03);
+  }
+  body .bucket{
+    background:#0B0B0B;border-color:#0B0B0B;color:#FFFFFF;
+  }
+  body .bucket span{color:#B9B9B3}
+  body .rec-name{color:#0B0B0B}
+  body .rec-meta{color:#8B8B84}
+  body .rec-meta .sep{color:#CCCBC5}
+  body .rec-price{color:#0B0B0B}
+  body .rec-price .rmb{color:#0B0B0B}
+  body .type-dot.ge{background:#0B0B0B}
+  body .type-dot.mushu{background:#5C5C56}
+  body .type-dot.jiaoshu{background:#8B8B84}
+  body .type-dot.other{background:#BFBFB8}
+  body .status.paid{background:#0B0B0B;border-color:#0B0B0B;color:#FFFFFF}
+  body .status.unpaid{background:#FFFFFF;border-color:#0B0B0B;color:#0B0B0B}
+  body .empty{color:#8B8B84}
+  body .empty-icon{border-color:#0B0B0B;color:#0B0B0B;background:#FFFFFF}
+  body .empty h3{color:#0B0B0B}
+  body .empty button{color:#0B0B0B}
+
+  /* 底部页签：黑色滑块 + 白色字 */
+  body .tabbar{
+    background:rgba(248,247,244,.92);
+    border-top-color:#E2E1DC;
+  }
+  body .tab-pill{
+    background:#0B0B0B;border-color:#0B0B0B;
+    box-shadow:0 4px 14px rgba(0,0,0,.12);
+  }
+  body .tab{color:#8B8B84}
+  body .tab.is-on{color:#FFFFFF}
+  body .tab.is-on svg{filter:none}
+  body .badge{
+    background:#FFFFFF;color:#0B0B0B;border-color:#0B0B0B;box-shadow:none;
+  }
+
+  /* 保存弹层 */
+  body .sheet{
+    background:#FFFFFF;
+    border-top:1px solid #0B0B0B;
+    box-shadow:0 -24px 60px rgba(0,0,0,.24);
+  }
+  body .sheet-backdrop{background:rgba(10,10,10,.40)}
+  body .sheet-grip{background:#0B0B0B;opacity:.28}
+  body .sheet-head h2{color:#0B0B0B}
+  body .sheet-head .eyebrow{color:#8B8B84}
+  body .sheet-summary{background:#F3F2EE;border-color:#E2E1DC}
+  body .sheet-pic{background:#0B0B0B;box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+  body .sheet-pic svg{filter:grayscale(1) invert(1) contrast(1.12)}
+  body .sum-price{color:#0B0B0B}
+  body .sheet-paid.paid{background:#0B0B0B;border-color:#0B0B0B;color:#FFFFFF}
+  body .sheet-paid.unpaid{background:#FFFFFF;border-color:#0B0B0B;color:#0B0B0B}
+  body .sum-meta{color:#6F6F68}
+  body .field > span{color:#3B3B36}
+  body .req{color:#0B0B0B}
+  body .field input{
+    background:#FAF9F6;border-color:#DEDDD8;color:#0B0B0B;
+  }
+  body .field input:focus{border-color:#0B0B0B;background:#FFFFFF;box-shadow:0 0 0 3px rgba(0,0,0,.06)}
+  body .field input::placeholder{color:#ADADA7}
+  body .step-btn{background:#FAF9F6;border-color:#DEDDD8;color:#0B0B0B}
+  body .step-btn:active{background:#EDECE8;border-color:#0B0B0B}
+  body .bucket-unit{color:#6F6F68}
+  body .text-btn{color:#8B8B84}
+
+  /* toast / 粒子 */
+  body .toast{
+    background:#0B0B0B;border-color:#0B0B0B;color:#FFFFFF;
+    box-shadow:0 18px 40px rgba(0,0,0,.24);
+  }
+  body .toast::before{
+    background:#FFFFFF;border-color:#FFFFFF;color:#0B0B0B;
+  }
+  body .sparks i{background:#0B0B0B;box-shadow:none}
+
+  @media (max-width:640px){
+    body .phone{border:0;border-radius:0;box-shadow:none}
+    body .toast{top:calc(96px + env(safe-area-inset-top))}
+  }
+
+  /* ===== records upgrade / detail ===== */
+  body .record{cursor:pointer}
+  body .record:active{background:#F7F6F3}
+  body .rec-right{position:relative;padding-left:11px;min-width:64px}
+  body .rec-right::before{
+    content:"";position:absolute;left:0;top:3px;bottom:3px;width:1px;
+    background:#ECEBE6;
+  }
+  body .rec-price{font-size:19px}
+  body .rec-name{font-size:16px}
+
+  body .search-row{
+    display:flex;align-items:center;gap:8px;
+    height:42px;padding:0 11px;margin:0 0 12px;
+    background:#FFFFFF;border:1px solid #E1E0DB;border-radius:12px;
+  }
+  body .search-row svg{width:15px;height:15px;color:#8B8B84;flex:0 0 auto}
+  body .search-row input{
+    flex:1;min-width:0;height:100%;border:0;background:transparent;outline:none;
+    color:#0B0B0B;font-family:inherit;font-size:12px;padding:0;
+  }
+  body .search-row input::placeholder{color:#A9A9A3}
+  body .search-row input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}
+  body .search-count{
+    flex:0 0 auto;font-family:var(--mono);font-size:8px;letter-spacing:.4px;
+    color:#8B8B84;white-space:nowrap;
+  }
+  body .search-count[hidden],body .search-clear[hidden]{display:none}
+  body .search-clear{
+    flex:0 0 auto;width:22px;height:22px;padding:0;border-radius:50%;
+    border:1px solid #E1E0DB;background:#F5F4F0;color:#6F6F68;
+    font-family:inherit;font-size:13px;line-height:1;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+  }
+
+  body .update-footer{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    margin-top:18px;padding:12px 3px 0;border-top:1px solid #E4E3DE;
+    font-family:var(--mono);font-size:7.5px;letter-spacing:.9px;color:#8B8B84;
+  }
+  body .update-footer b{font-weight:700;color:#0B0B0B}
+  body .update-footer button{
+    border:0;background:transparent;color:#0B0B0B;padding:0;cursor:pointer;
+    font-family:inherit;font-size:7.5px;font-weight:700;letter-spacing:.5px;
+    text-decoration:underline;text-underline-offset:2px;
+  }
+
+  /* 云端备份 */
+  body .cloud-panel{
+    display:flex;align-items:center;gap:10px;
+    margin-top:14px;padding:10px 12px;border-radius:15px;
+    background:#FFFFFF;border:1px solid #E4E3DE;
+    box-shadow:0 3px 10px rgba(0,0,0,.03);
+    cursor:pointer;
+  }
+  body .cloud-panel:active{background:#F7F6F3}
+  body .cloud-icon{
+    flex:0 0 auto;width:34px;height:34px;border-radius:50%;
+    background:#0B0B0B;color:#FFFFFF;
+    display:flex;align-items:center;justify-content:center;
+  }
+  body .cloud-icon svg{width:17px;height:17px}
+  body .cloud-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  body .cloud-main b{font-size:11.5px;font-weight:700;letter-spacing:.4px;color:#0B0B0B}
+  body .cloud-main span{
+    font-size:9px;color:#8B8B84;line-height:1.35;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+  body .cloud-main span.is-error{color:#0B0B0B;text-decoration:underline;text-underline-offset:2px}
+  body .cloud-action{
+    flex:0 0 auto;padding:5px 10px;border-radius:999px;
+    background:#0B0B0B;color:#FFFFFF;font-family:var(--mono);
+    font-size:7.5px;font-weight:700;letter-spacing:.5px;
+  }
+  body .cloud-status-card{
+    display:flex;align-items:flex-start;gap:9px;
+    padding:11px 13px;border-radius:14px;background:#F3F2EE;border:1px solid #E2E1DC;
+    margin-bottom:10px;
+  }
+  body .cloud-status-dot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;background:#BFBFB8;margin-top:4px}
+  body .cloud-status-dot.is-on{background:#0B0B0B}
+  body .cloud-status-copy{display:flex;flex-direction:column;gap:2px;min-width:0}
+  body .cloud-status-copy b{font-size:12px;color:#0B0B0B}
+  body .cloud-status-copy span{font-size:9.5px;color:#6F6F68;line-height:1.4}
+  body .cloud-repo{
+    display:flex;align-items:center;gap:8px;margin-bottom:12px;
+    font-family:var(--mono);font-size:8px;color:#8B8B84;letter-spacing:.3px;
+  }
+  body .cloud-repo b{
+    font-size:8.5px;color:#0B0B0B;font-weight:700;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  body .cloud-repo button{
+    margin-left:auto;border:1px solid #DCDBD6;background:#FFFFFF;color:#0B0B0B;
+    padding:3px 7px;border-radius:999px;font-family:inherit;font-size:7.5px;cursor:pointer;
+  }
+  body .cloud-help{
+    padding:10px 12px;margin-bottom:12px;border-radius:12px;
+    background:#FAF9F6;border:1px dashed #DCDBD6;
+  }
+  body .cloud-help p{margin:0 0 6px;font-size:9.5px;line-height:1.5;color:#6F6F68}
+  body .cloud-help p:last-of-type{margin-bottom:8px}
+  body .cloud-help code{
+    display:block;margin:0 0 7px;padding:6px 8px;border-radius:7px;
+    background:#0B0B0B;color:#FFFFFF;font-family:var(--mono);font-size:7.5px;
+    letter-spacing:.2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  }
+  body .cloud-help button{
+    border:0;background:transparent;color:#0B0B0B;padding:0;cursor:pointer;
+    font-family:inherit;font-size:9px;font-weight:700;letter-spacing:.3px;
+    text-decoration:underline;text-underline-offset:2px;
+  }
+  body .cloud-sheet .field{margin-bottom:10px}
+  body .cloud-sheet .primary-btn{margin-top:2px}
+  body .cloud-sheet .text-btn{width:100%;margin-top:4px}
+  body .cloud-sheet .text-btn[hidden],body .cloud-sheet .cloud-help[hidden]{display:none}
+  body .cloud-sheet .cloud-danger{color:#0B0B0B;font-weight:700}
+
+  body .detail-layer{position:absolute;inset:0;z-index:62;pointer-events:none}
+  body .detail-layer.is-open{pointer-events:auto}
+  body .detail-backdrop{
+    position:absolute;inset:0;background:rgba(10,10,10,.42);
+    -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+    opacity:0;transition:opacity .35s ease;
+  }
+  body .detail-layer.is-open .detail-backdrop{opacity:1}
+  body .detail-sheet{
+    position:absolute;left:0;right:0;bottom:0;max-height:90%;
+    overflow-y:auto;scrollbar-width:none;
+    padding:9px 22px 16px;
+    background:#FFFFFF;border-top:1px solid #0B0B0B;
+    border-radius:28px 28px 0 0;
+    box-shadow:0 -24px 60px rgba(0,0,0,.24);
+    transform:translateY(105%);
+    transition:transform .55s cubic-bezier(.16,1,.3,1);
+  }
+  body .detail-sheet::-webkit-scrollbar{display:none}
+  body .detail-layer.is-open .detail-sheet{transform:translateY(0)}
+  body .detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:12px}
+  body .detail-head h2{margin:2px 0 0;font-size:20px;line-height:1.2;letter-spacing:.6px;color:#0B0B0B}
+  body .detail-head .eyebrow{color:#8B8B84}
+  body .detail-no{
+    flex:0 0 auto;background:#0B0B0B;color:#FFFFFF;
+    padding:4px 8px;border-radius:4px;
+    font-family:var(--mono);font-size:8px;font-weight:600;letter-spacing:.6px;
+  }
+  body .detail-hero{
+    display:flex;align-items:center;gap:11px;
+    padding:11px 13px;margin-bottom:13px;
+    background:#F3F2EE;border:1px solid #E2E1DC;border-radius:15px;
+  }
+  body .detail-pic{
+    flex:0 0 auto;width:48px;height:48px;border-radius:50%;
+    background:#0B0B0B;color:#FFFFFF;
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);
+  }
+  body .detail-pic svg{width:44px;height:44px;display:block;filter:grayscale(1) invert(1) contrast(1.12)}
+  body .detail-hero-main{flex:1;min-width:0}
+  body .detail-name{font-size:18px;font-weight:700;letter-spacing:.3px;color:#0B0B0B;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body .detail-meta{margin-top:2px;font-size:9.5px;color:#6F6F68;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  body .detail-price{flex:0 0 auto;font-size:24px;font-weight:700;letter-spacing:-.5px;color:#0B0B0B;font-variant-numeric:tabular-nums}
+  body .detail-price .rmb{font-size:12px;font-weight:600;margin-right:1px;color:#0B0B0B}
+  body .detail-rows{border-top:1px solid #ECEBE6}
+  body .detail-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #ECEBE6}
+  body .detail-row > span{font-size:10.5px;color:#6F6F68;letter-spacing:.3px}
+  body .detail-row > b{font-size:11.5px;font-weight:600;color:#0B0B0B;font-variant-numeric:tabular-nums;text-align:right}
+  body .detail-rows + .primary-btn{margin-top:15px}
+  body .detail-delete{
+    width:100%;height:42px;margin-top:8px;border:1px solid #DCDBD6;border-radius:14px;
+    background:#FFFFFF;color:#0B0B0B;font-family:inherit;font-size:12px;font-weight:600;
+    letter-spacing:.4px;cursor:pointer;
+  }
+  body .detail-delete:active{background:#F3F2EE}
+  body .detail-sheet .text-btn{color:#8B8B84}
+
+  /* ===== 新流程：保存后补桶号 / 收款 ===== */
+  body .fill-later{
+    flex:0 0 auto;height:44px;display:flex;align-items:center;gap:9px;
+    padding:0 13px;border-radius:14px;background:#FFFFFF;
+    border:1px solid #E1E0DB;color:#6F6F68;
+    font-size:10px;line-height:1.35;letter-spacing:.1px;
+  }
+  body .fill-later svg{width:16px;height:16px;flex:0 0 auto;color:#0B0B0B}
+  body .fill-later span{flex:1;min-width:0}
+  body .sheet-pending{
+    flex:0 0 auto;padding:2px 7px;border-radius:999px;
+    background:#FFFFFF;border:1px solid #DCDBD6;color:#6F6F68;
+    font-family:var(--mono);font-size:6.5px;letter-spacing:.3px;white-space:nowrap;
+  }
+  body .sheet-note{
+    margin:-2px 0 14px;padding:9px 11px;border-radius:11px;
+    background:#F3F2EE;border:1px solid #E7E6E1;
+    color:#6F6F68;font-size:10px;line-height:1.6;
+  }
+  body .footer-actions{display:flex;gap:13px;align-items:center}
+  body .summary-extra{
+    display:flex;gap:18px;margin-top:10px;padding-top:9px;
+    border-top:1px solid rgba(255,255,255,.14);
+    font-size:9px;color:#A3A39D;letter-spacing:.2px;
+    font-variant-numeric:tabular-nums;
+  }
+  body .summary-extra b{color:#FFFFFF;font-weight:600;margin-left:2px}
+  body .bucket.is-pending{
+    background:#FFFFFF;border:1px dashed #0B0B0B;color:#0B0B0B;
+  }
+  body .bucket.is-pending b{font-size:10px;letter-spacing:.2px}
+  body .bucket.is-pending span{color:#6F6F68}
+  body .status.readonly{cursor:default}
+  body .status.readonly:active{transform:none}
+  body .detail-no.is-pending{
+    background:#FFFFFF;color:#0B0B0B;border:1px dashed #0B0B0B;
+  }
+  body .detail-edit{
+    padding:11px 13px;margin-bottom:11px;border-radius:14px;
+    background:#F3F2EE;border:1px solid #E2E1DC;
+  }
+  body .detail-edit-label{
+    display:flex;align-items:baseline;justify-content:space-between;gap:8px;
+    font-size:10px;font-weight:600;color:#3B3B36;letter-spacing:.3px;margin-bottom:8px;
+  }
+  body .detail-edit-label em{font-style:normal;font-size:8px;font-weight:500;color:#8B8B84;letter-spacing:.1px}
+  body .detail-bucket-box{display:flex;align-items:center;gap:7px}
+  body .detail-bucket-box input{
+    width:76px;height:38px;text-align:center;border-radius:10px;
+    border:1px solid #DCDBD6;background:#FFFFFF;color:#0B0B0B;
+    font-family:inherit;font-size:16px;font-weight:700;outline:none;
+    font-variant-numeric:tabular-nums;padding:0 8px;
+  }
+  body .detail-bucket-box input:focus{border-color:#0B0B0B;box-shadow:0 0 0 3px rgba(0,0,0,.06)}
+  body .detail-bucket-box input::placeholder{color:#ADADA7;font-weight:500}
+  body .detail-step{
+    width:38px;height:38px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;
+    border:1px solid #DCDBD6;border-radius:10px;background:#FFFFFF;color:#0B0B0B;
+    font-family:inherit;font-size:19px;font-weight:500;cursor:pointer;
+  }
+  body .detail-step:active{background:#EDECE8;border-color:#0B0B0B}
+  body .detail-bucket-box .bucket-unit{font-size:10px;color:#6F6F68}
+  body .detail-pay-edit{margin-top:2px}
+  body .pay-choice{
+    display:grid;grid-template-columns:repeat(3,1fr);gap:4px;
+    padding:3px;border-radius:11px;background:#E8E7E2;border:1px solid #DCDBD6;
+  }
+  body .pay-choice button{
+    appearance:none;border:1px solid transparent;border-radius:8px;height:34px;
+    background:transparent;color:#6F6F68;font-family:inherit;font-size:10.5px;font-weight:600;
+    letter-spacing:.2px;cursor:pointer;transition:background .2s ease,color .2s ease,border-color .2s ease;
+  }
+  body .pay-choice button.is-on{background:#0B0B0B;border-color:#0B0B0B;color:#FFFFFF}
+  body .pay-choice button.is-on[data-method="unpaid"]{background:#FFFFFF;border-color:#0B0B0B;color:#0B0B0B}
+  body .detail-delete{margin-top:11px}
+
+  /* ===== 首次使用引导 ===== */
+  body .onboarding{
+    position:absolute;inset:0;z-index:85;display:none;flex-direction:column;
+    padding:16px 22px 18px;background:#F7F6F3;color:#0B0B0B;
+  }
+  body .onboarding.is-open{display:flex}
+  body .onboard-top{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:4px}
+  body .onboard-brand{display:flex;align-items:center;gap:8px;font-family:var(--mono);font-size:7.5px;letter-spacing:1.3px;color:#6F6F68}
+  body .onboard-mark{
+    width:28px;height:28px;border-radius:50%;display:grid;place-items:center;
+    background:#0B0B0B;color:#FFFFFF;font-size:11px;
+    font-family:"Songti SC","STSong","SimSun",serif;
+  }
+  body .onboard-skip{
+    border:0;background:transparent;color:#8B8B84;
+    font-family:inherit;font-size:10px;letter-spacing:.4px;cursor:pointer;padding:6px 2px;
+  }
+  body .onboard-body{flex:1;min-height:0;overflow-y:auto;display:flex;padding:18px 0 12px;scrollbar-width:none}
+  body .onboard-body::-webkit-scrollbar{display:none}
+  body .onboard-step{display:none;flex-direction:column;justify-content:center;width:100%}
+  body .onboard-step.is-active{display:flex;animation:onboardIn .45s cubic-bezier(.2,.8,.2,1) both}
+  body .onboard-visual{
+    position:relative;min-height:210px;margin-bottom:24px;border-radius:22px;
+    background:#FFFFFF;border:1px solid #E2E1DC;
+    box-shadow:0 14px 32px rgba(0,0,0,.06);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    padding:20px;overflow:hidden;
+  }
+  body .onboard-step .eyebrow{color:#8B8B84;margin-bottom:6px}
+  body .onboard-step h2{margin:0 0 8px;font-size:26px;line-height:1.2;letter-spacing:.5px;font-weight:700;color:#0B0B0B}
+  body .onboard-step p:last-child{margin:0;font-size:11.5px;line-height:1.75;color:#6F6F68;max-width:300px}
+  body .onboard-bottom{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:18px;padding-top:10px}
+  body .onboard-dots{display:flex;align-items:center;gap:5px}
+  body .onboard-dots i{display:block;width:5px;height:5px;border-radius:50%;background:#D2D1CC;transition:width .25s ease,background .25s ease}
+  body .onboard-dots i.is-on{width:18px;border-radius:99px;background:#0B0B0B}
+  body .onboard-bottom .primary-btn{width:auto;min-width:132px;height:46px;padding:0 22px;flex:0 0 auto}
+  body .mini-product{
+    width:82%;max-width:250px;display:flex;align-items:center;justify-content:space-between;
+    padding:13px 15px;border-radius:16px;background:#F7F6F3;border:1px solid #E4E3DE;
+    box-shadow:0 8px 20px rgba(0,0,0,.05);
+  }
+  body .mini-product-text{display:flex;flex-direction:column;gap:2px}
+  body .mini-product-text span{font-family:var(--mono);font-size:6px;letter-spacing:.8px;color:#8B8B84}
+  body .mini-product-text b{font-size:19px;letter-spacing:.4px}
+  body .mini-product-text em{font-style:normal;font-size:8px;font-weight:600;color:#6F6F68}
+  body .mini-medal{
+    width:62px;height:62px;border-radius:50%;background:#0B0B0B;
+    display:flex;align-items:center;justify-content:center;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.25);
+  }
+  body .mini-medal svg{width:56px;height:56px;filter:grayscale(1) invert(1) contrast(1.12)}
+  body .mini-swipe{
+    position:absolute;bottom:16px;left:0;right:0;text-align:center;
+    font-family:var(--mono);font-size:6px;letter-spacing:1.5px;color:#8B8B84;
+  }
+  body .visual-keypad{justify-content:center;gap:10px;padding-top:16px}
+  body .mini-amount{width:100%;text-align:center;margin-bottom:2px}
+  body .mini-amount span{display:block;font-family:var(--mono);font-size:6px;letter-spacing:1.2px;color:#8B8B84}
+  body .mini-amount b{display:block;font-size:34px;line-height:1.1;letter-spacing:-1px;color:#0B0B0B;font-variant-numeric:tabular-nums}
+  body .mini-amount em{display:block;font-style:normal;font-size:7px;color:#8B8B84}
+  body .mini-keys{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;width:70%;max-width:200px}
+  body .mini-keys i{
+    height:22px;display:flex;align-items:center;justify-content:center;
+    font-style:normal;font-size:10px;font-weight:600;
+    background:#FFFFFF;border:1px solid #DEDDD8;border-radius:5px;color:#0B0B0B;
+  }
+  body .mini-record{
+    width:88%;max-width:270px;display:flex;align-items:center;gap:10px;
+    padding:12px;border-radius:14px;background:#F7F6F3;border:1px solid #E4E3DE;
+    box-shadow:0 8px 20px rgba(0,0,0,.05);
+  }
+  body .mini-bucket{
+    flex:0 0 auto;width:46px;height:46px;border-radius:11px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    border:1px dashed #0B0B0B;font-size:9px;font-weight:700;line-height:1;color:#0B0B0B;
+  }
+  body .mini-bucket span{margin-top:3px;font-size:6px;color:#6F6F68;font-weight:500}
+  body .mini-record-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  body .mini-record-main b{font-size:12px;font-weight:700}
+  body .mini-record-main span{font-size:6.5px;color:#6F6F68}
+  body .mini-record-main em{font-style:normal;font-size:6.5px;color:#8B8B84}
+  body .mini-record-price{font-size:14px;font-weight:700;letter-spacing:-.2px}
+</style>
+</head>
+<body>
+
+  <svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true" focusable="false">
+    <defs>
+      <symbol id="ill-ge" viewBox="0 0 64 64">
+        <circle cx="32" cy="32" r="30" fill="#EDF3E9"/>
+        <path d="M41 24c2-7 8-11 14-9-2 7-8 11-14 9Z" fill="#4C8A5C"/>
+        <path d="M41 24c-3-4-8-5-12-2 3 4 8 5 12 2Z" fill="#6FA878"/>
+        <path d="M41 25c-1-5-1-9 1-13" fill="none" stroke="#3D7049" stroke-width="2" stroke-linecap="round"/>
+        <path d="M18 40c8-6 18-9 27-6 5 2 5 6 0 8-9 4-18 4-26 1-3-1-4-2-1-3Z" fill="#D9AA72"/>
+        <path d="M10 48c7-7 16-10 25-12 4-1 7 1 8 4 1 3-2 6-6 8-10 5-19 6-26 5-4-.5-4-2-1-5Z" fill="#B98049"/>
+        <path d="M14 46c6-4 12-6 19-8" fill="none" stroke="#9A6435" stroke-width="1.3" opacity=".45" stroke-linecap="round"/>
+        <path d="M24 50c5-2 11-4 16-7" fill="none" stroke="#9A6435" stroke-width="1.3" opacity=".35" stroke-linecap="round"/>
+        <ellipse cx="12" cy="47" rx="5" ry="6.5" fill="#F6E7C7" transform="rotate(15 12 47)"/>
+        <ellipse cx="12" cy="47" rx="2" ry="3" fill="#EBD5AC" transform="rotate(15 12 47)"/>
+        <circle cx="49" cy="30" r="1.3" fill="#C9A46C"/>
+        <circle cx="18" cy="20" r="1.2" fill="#B7CDB4"/>
+      </symbol>
+      <symbol id="ill-other" viewBox="0 0 64 64">
+        <circle cx="32" cy="32" r="30" fill="#FBF1DF"/>
+        <path d="M47 10v27" stroke="#C89B45" stroke-width="2" stroke-linecap="round"/>
+        <path d="M47 15c-5-2-7 0-8 3 5 2 7 0 8-3Zm0 7c-5-2-7 0-8 3 5 2 7 0 8-3Zm0 7c-5-2-7 0-8 3 5 2 7 0 8-3Z" fill="#E3B75C"/>
+        <path d="M47 18c5-2 7 0 8 3-5 2-7 0-8-3Zm0 7c5-2 7 0 8 3-5 2-7 0-8-3Z" fill="#EFC96F"/>
+        <path d="M18 27c5-3 11-3 16 0l3 4c3 3 4 8 3 14l-2 9c-.4 2-1.8 3-4 3H22c-2.2 0-3.6-1-4-3l-2-9c-1-6 0-11 3-14l-1-4Z" fill="#D7B47A"/>
+        <path d="M17 26c6 3 12 3 18 0" stroke="#B98F55" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <path d="M22 36h12M21 42h13M23 48h9" stroke="#C9A76C" stroke-width="1.2" opacity=".55" stroke-linecap="round"/>
+        <ellipse cx="41" cy="52" rx="2.4" ry="1.3" fill="#E8C479" transform="rotate(20 41 52)"/>
+        <ellipse cx="45" cy="49" rx="2.2" ry="1.2" fill="#EFD08A" transform="rotate(-15 45 49)"/>
+        <ellipse cx="37" cy="55" rx="2" ry="1.1" fill="#DFB86A" transform="rotate(35 37 55)"/>
+        <circle cx="50" cy="12" r="1.4" fill="#D9B87D"/>
+        <circle cx="17" cy="18" r="1.2" fill="#D9B87D"/>
+      </symbol>
+      <symbol id="ill-mushu" viewBox="0 0 64 64">
+        <circle cx="32" cy="32" r="30" fill="#FAF0DC"/>
+        <path d="M22 17c-5-4-11-4-15 1 5 4 11 4 15-1Z" fill="#5C9563"/>
+        <path d="M22 17c1-6 7-10 13-8-1 6-6 10-13 8Z" fill="#76A877"/>
+        <path d="M22 18c-2-4-5-7-8-9" fill="none" stroke="#3F7350" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M15 51c4-10 12-22 23-30 5-4 10-5 13-2 3 3 1 7-3 11-12 12-24 20-30 24-3 2-4 0-3-3Z" fill="#C08A55"/>
+        <path d="M22 47c6-8 13-16 22-24" fill="none" stroke="#9A6738" stroke-width="1.4" opacity=".5" stroke-linecap="round"/>
+        <ellipse cx="13" cy="51" rx="5" ry="6.5" fill="#F7E9CE" transform="rotate(-25 13 51)"/>
+        <ellipse cx="13" cy="51" rx="2" ry="3" fill="#EBD5AC" transform="rotate(-25 13 51)"/>
+        <path d="M30 53c6-7 14-11 20-12 4-.5 6 2 5 5-2 5-9 9-16 12-4 1.5-8 0-9-5Z" fill="#D6A36C"/>
+        <path d="M37 52c5-4 10-6 15-7" fill="none" stroke="#A97545" stroke-width="1.2" opacity=".4" stroke-linecap="round"/>
+        <circle cx="45" cy="35" r="1.2" fill="#8F5E33"/>
+        <circle cx="34" cy="42" r="1" fill="#8F5E33"/>
+      </symbol>
+      <symbol id="ill-jiaoshu" viewBox="0 0 64 64">
+        <circle cx="32" cy="32" r="30" fill="#F6E9DE"/>
+        <path d="M31 31C20 25 12 14 16 7c8 4 15 14 15 24Z" fill="#5C8F5F"/>
+        <path d="M33 31c9-8 18-18 16-24-8 3-15 13-16 24Z" fill="#71A573"/>
+        <path d="M32 33V17" fill="none" stroke="#4C7A4E" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M32 27c-5-2-8-6-10-11" fill="none" stroke="#4C7A4E" stroke-width="1.2" opacity=".5" stroke-linecap="round"/>
+        <path d="M15 46c5-4 11-5 16-2 5 3 11 2 16-1 3-2 5 1 3 4-3 5-9 8-16 9-8 1-15-1-20-5-2-2-1-4 1-5Z" fill="#A45F45"/>
+        <path d="M20 45c5-1 10-1 14 2" fill="none" stroke="#86472F" stroke-width="1.2" opacity=".5" stroke-linecap="round"/>
+        <path d="M35 48c5 0 10-1 14-4" fill="none" stroke="#86472F" stroke-width="1.2" opacity=".4" stroke-linecap="round"/>
+        <circle cx="45" cy="26" r="1.3" fill="#C69A7A"/>
+        <circle cx="21" cy="30" r="1.1" fill="#C69A7A"/>
+      </symbol>
+    </defs>
+  </svg>
+
+  <div class="stage">
+    <div class="phone">
+      <div class="ambient" aria-hidden="true">
+        <span class="blob blob-a"></span>
+        <span class="blob blob-b"></span>
+        <span class="blob blob-c"></span>
+        <span class="grain"></span>
+      </div>
+
+      <div class="statusbar">
+        <span id="sbTime">9:41</span>
+        <span class="sb-icons">
+          <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor" aria-hidden="true">
+            <rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="5" width="3" height="6" rx="1"/>
+            <rect x="9" y="2.5" width="3" height="8.5" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/>
+          </svg>
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true">
+            <path d="M2 4.2a9 9 0 0 1 12 0"/><path d="M4.3 6.8a5.6 5.6 0 0 1 7.4 0"/>
+            <circle cx="8" cy="10" r="1.2" fill="currentColor" stroke="none"/>
+          </svg>
+          <svg width="25" height="12" viewBox="0 0 25 12" fill="none" aria-hidden="true">
+            <rect x="0.5" y="1" width="21" height="10" rx="3" stroke="currentColor" opacity=".4"/>
+            <rect x="2" y="2.5" width="16" height="7" rx="1.6" fill="currentColor"/>
+            <path d="M23 4v4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" opacity=".4"/>
+          </svg>
+        </span>
+      </div>
+
+      <div class="app">
+        <!-- ======= 算价 ======= -->
+        <section class="view view-calc is-active" id="viewCalc">
+          <header class="app-header">
+            <div class="brand">
+              <span class="brand-mark">磨</span>
+              <div class="brand-text">
+                <h1>磨粉算价</h1>
+                <p><span class="mini-dot"></span><span id="brandDate">MOLIN · 12.03</span></p>
+              </div>
+            </div>
+            <button type="button" class="motion-toggle is-on" role="switch" aria-checked="true" aria-label="关闭动画效果">
+              <span class="mt-label">动效</span>
+              <span class="mt-track"><span class="mt-thumb"></span></span>
+            </button>
+          </header>
+
+          <main class="calc-main">
+            <div class="product-hero" id="productHero" role="group" aria-label="左右滑动切换品种">
+              <div class="product-stage" id="productStage">
+                <div class="product-face front" id="productFront"></div>
+                <div class="product-face back" id="productBack" aria-hidden="true"></div>
+              </div>
+            </div>
+
+            <div class="price-panel">
+              <div class="price-top">
+                <span class="price-kicker">实收金额 <em>TOTAL</em></span>
+                <span class="cash-tag">现结 · 0.5元取整</span>
+              </div>
+              <div class="price-amount">
+                <span class="yen">¥</span><span id="priceMain">0</span>
+              </div>
+              <div class="price-sub" id="priceSub">输入重量 · 自动算价</div>
+              <span class="price-glow" aria-hidden="true"></span>
+            </div>
+
+            <div class="fill-later">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6 3.5h12v17l-2.5-1.8L13 20.5l-2.5-1.8L8 20.5l-2-1.4V3.5Z"/>
+                <path d="M9 8h6M9 12h6M9 16h3"/>
+              </svg>
+              <span>桶号、现金 / 微信，保存后在「记录」里补</span>
+            </div>
+
+            <div class="weight-display">
+              <div class="wd-left">
+                <span class="wd-kicker">WEIGHT</span>
+                <span class="wd-label">重量</span>
+              </div>
+              <div class="wd-value">
+                <span id="weightDisplay" class="is-empty" aria-live="polite">0</span>
+                <span class="wd-unit">斤</span>
+                <span class="wd-caret" aria-hidden="true"></span>
+                <button type="button" class="wd-clear" id="clearWeight" disabled>清空</button>
+              </div>
+            </div>
+
+            <div class="keypad" id="keypad" role="group" aria-label="数字键盘">
+              <button type="button" class="key" style="--i:0" data-key="1">1</button>
+              <button type="button" class="key" style="--i:1" data-key="2">2</button>
+              <button type="button" class="key" style="--i:2" data-key="3">3</button>
+              <button type="button" class="key" style="--i:3" data-key="4">4</button>
+              <button type="button" class="key" style="--i:4" data-key="5">5</button>
+              <button type="button" class="key" style="--i:5" data-key="6">6</button>
+              <button type="button" class="key" style="--i:6" data-key="7">7</button>
+              <button type="button" class="key" style="--i:7" data-key="8">8</button>
+              <button type="button" class="key" style="--i:8" data-key="9">9</button>
+              <button type="button" class="key" style="--i:9" data-key=".">.</button>
+              <button type="button" class="key" style="--i:10" data-key="0">0</button>
+              <button type="button" class="key key-back" style="--i:11" data-key="back" aria-label="删除一位">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 6H9.5L4 12l5.5 6H20a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1Z"/><path d="m12 9 5 6M17 9l-5 6"/>
+                </svg>
+              </button>
+            </div>
+
+            <button type="button" class="primary-btn" id="saveBtn" disabled>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              记入桶账
+            </button>
+          </main>
+        </section>
+
+        <!-- ======= 记录 ======= -->
+        <section class="view view-records" id="viewRecords">
+          <header class="app-header records-header">
+            <div class="records-title">
+              <p class="eyebrow">LEDGER · <span id="recordsEyebrowDate">12.03</span></p>
+              <h1>桶账记录</h1>
+              <p id="recordsSub">还没有记录</p>
+            </div>
+            <button type="button" class="motion-toggle is-on" role="switch" aria-checked="true" aria-label="关闭动画效果">
+              <span class="mt-label">动效</span>
+              <span class="mt-track"><span class="mt-thumb"></span></span>
+            </button>
+          </header>
+
+          <main class="scroll">
+            <div class="summary-panel">
+              <div class="summary-top">
+                <span class="eyebrow">TODAY · 今日账</span>
+                <span id="sumDate">12月3日</span>
+              </div>
+              <div class="summary-grid">
+                <div class="sum-col">
+                  <span class="sum-label">已收款</span>
+                  <span class="sum-value paid"><span class="rmb">¥</span><span id="sumPaid">0</span></span>
+                </div>
+                <div class="sum-col">
+                  <span class="sum-label">还没收</span>
+                  <span class="sum-value unpaid"><span class="rmb">¥</span><span id="sumUnpaid">0</span></span>
+                </div>
+                <div class="sum-col">
+                  <span class="sum-label">今日笔数</span>
+                  <span class="sum-value count" id="sumCount">0<small>笔</small></span>
+                </div>
+              </div>
+              <div class="summary-extra">
+                <span>现金 <b id="sumCash">¥0</b></span>
+                <span>微信 <b id="sumWechat">¥0</b></span>
+              </div>
+            </div>
+
+            <div class="filters" id="filterBar">
+              <button type="button" class="chip is-on" data-filter="all">全部</button>
+              <button type="button" class="chip" data-filter="unpaid">未收款</button>
+              <button type="button" class="chip" data-filter="paid">已收款</button>
+            </div>
+
+            <div class="search-row">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                <circle cx="10.8" cy="10.8" r="6.3"/><path d="m15.6 15.6 4.1 4.1"/>
+              </svg>
+              <input id="recordSearch" type="search" placeholder="搜名字 / 桶号 / 品种" autocomplete="off" aria-label="搜索记录" />
+              <span class="search-count" id="searchCount" hidden></span>
+              <button type="button" class="search-clear" id="clearSearch" aria-label="清空搜索" hidden>×</button>
+            </div>
+
+            <div id="recordList"></div>
+
+            <div class="cloud-panel" id="cloudPanel" role="button" tabindex="0" aria-label="云端备份设置">
+              <span class="cloud-icon">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M7.5 18.5h9a4 4 0 0 0 .6-7.95A6 6 0 0 0 5.6 9.2 4.65 4.65 0 0 0 7.5 18.5Z"/>
+                  <path d="M12 15.5V10m0 0-2 2m2-2 2 2"/>
+                </svg>
+              </span>
+              <span class="cloud-main">
+                <b>云端备份</b>
+                <span id="cloudSub">未开启 · 点此设置</span>
+              </span>
+              <span class="cloud-action" id="cloudAction">设置</span>
+            </div>
+
+            <div class="update-footer">
+              <span>MOLIN · 版本 <b id="appVersion">1.2.0</b></span>
+              <div class="footer-actions">
+                <button type="button" id="showGuideBtn">使用说明</button>
+                <button type="button" id="checkUpdateBtn">检查更新</button>
+              </div>
+            </div>
+          </main>
+        </section>
+      </div>
+
+      <nav class="tabbar" aria-label="主导航">
+        <span class="tab-pill" id="tabPill" aria-hidden="true"></span>
+        <button type="button" class="tab is-on" data-tab="calc">
+          <span class="tab-ico">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="4.5" y="2.5" width="15" height="19" rx="3.5"/><path d="M8 6.8h8"/>
+              <path d="M8 11h.01M12 11h.01M16 11h.01M8 14.8h.01M12 14.8h.01M16 14.8h.01M8 18.5h.01M12 18.5h.01M16 18.5h.01" stroke-width="2.5"/>
+            </svg>
+          </span>
+          <span>计价</span>
+        </button>
+        <button type="button" class="tab" data-tab="records">
+          <span class="tab-ico">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M9 6h11M9 12h11M9 18h11"/><path d="M4.5 6h.01M4.5 12h.01M4.5 18h.01" stroke-width="2.5"/>
+            </svg>
+            <i class="badge" id="unpaidBadge">1</i>
+          </span>
+          <span>记录</span>
+        </button>
+      </nav>
+
+      <div class="sheet-layer" id="sheetLayer">
+        <div class="sheet-backdrop" data-close></div>
+        <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+          <div class="sheet-grip"></div>
+          <div class="sheet-head">
+            <h2 id="sheetTitle">记这一笔</h2>
+            <span class="eyebrow">NEW ENTRY</span>
+          </div>
+
+          <div class="sheet-summary">
+            <span class="sheet-pic" id="sheetPic"><svg aria-hidden="true"><use id="sheetUse" href="#ill-ge"></use></svg></span>
+            <div class="sheet-sum-main">
+              <div class="sheet-sum-top">
+                <span class="sum-price">¥<span id="sheetPrice">0</span></span>
+                <span class="sheet-pending">待补桶号 / 收款</span>
+              </div>
+              <span class="sum-meta" id="sheetMeta">—</span>
+            </div>
+          </div>
+
+          <label class="field">
+            <span>顾客名字<i class="req">*</i></span>
+            <input id="nameInput" type="text" maxlength="20" placeholder="例如：王阿姨" autocomplete="off" />
+          </label>
+
+          <p class="sheet-note">先保存。桶号、现金或微信，之后在「记录」里点开这笔补填。</p>
+
+          <button type="button" class="primary-btn" id="confirmSave" disabled>保存记录</button>
+          <button type="button" class="text-btn" data-close>取消</button>
+        </div>
+      </div>
+
+      <div class="sheet-layer" id="cloudLayer">
+        <div class="sheet-backdrop" data-cloud-close></div>
+        <div class="sheet cloud-sheet" role="dialog" aria-modal="true" aria-labelledby="cloudTitle">
+          <div class="sheet-grip"></div>
+          <div class="sheet-head">
+            <h2 id="cloudTitle">云端备份</h2>
+            <span class="eyebrow">CLOUD</span>
+          </div>
+
+          <div class="cloud-status-card">
+            <span class="cloud-status-dot" id="cloudStatusDot"></span>
+            <span class="cloud-status-copy">
+              <b id="cloudStatusTitle">未开启</b>
+              <span id="cloudStatusDetail">记录只保存在本机，尚未上传。</span>
+            </span>
+          </div>
+
+          <div class="cloud-repo">
+            <span>私有仓库</span>
+            <b id="cloudRepoName">—</b>
+            <button type="button" id="copyRepoBtn">复制</button>
+          </div>
+
+          <div class="cloud-help" id="cloudHelp">
+            <p>开启后，记录每晚自动上传，并按日期归档：</p>
+            <code>records/2026-12-03/records.json</code>
+            <p>首次使用需要创建一个 GitHub fine-grained token：只选择这个私有仓库，权限勾选 Contents 读写。</p>
+            <button type="button" id="openPatBtn">打开 GitHub 创建令牌</button>
+          </div>
+
+          <label class="field">
+            <span>GitHub 令牌</span>
+            <input id="cloudTokenInput" type="password" placeholder="粘贴 GitHub 令牌" autocomplete="off" spellcheck="false" />
+          </label>
+
+          <button type="button" class="primary-btn" id="cloudSaveBtn">保存并验证</button>
+          <button type="button" class="text-btn" id="cloudSyncNowBtn" hidden>立即备份一次</button>
+          <button type="button" class="text-btn cloud-danger" id="cloudDisableBtn" hidden>关闭云备份</button>
+          <button type="button" class="text-btn" data-cloud-close>取消</button>
+        </div>
+      </div>
+
+      <div class="detail-layer" id="detailLayer">
+        <div class="detail-backdrop" data-detail-close></div>
+        <div class="detail-sheet" role="dialog" aria-modal="true" aria-labelledby="detailTitle">
+          <div class="sheet-grip"></div>
+          <div class="detail-head">
+            <div>
+              <p class="eyebrow">RECORD</p>
+              <h2 id="detailTitle">桶账详情</h2>
+            </div>
+            <span class="detail-no" id="detailBucket">3号桶</span>
+          </div>
+
+          <div class="detail-hero">
+            <span class="detail-pic" id="detailPic"><svg aria-hidden="true"><use id="detailUse" href="#ill-ge"></use></svg></span>
+            <div class="detail-hero-main">
+              <div class="detail-name" id="detailName">王阿姨</div>
+              <div class="detail-meta" id="detailMeta">葛根 · 42 斤 · 14:05</div>
+            </div>
+            <div class="detail-price"><span class="rmb">¥</span><span id="detailPrice">12.5</span></div>
+          </div>
+
+          <div class="detail-edit">
+            <div class="detail-edit-label">桶号 <em>保存后随时可补</em></div>
+            <div class="detail-bucket-box">
+              <button type="button" class="detail-step" id="detailBucketMinus" aria-label="减 1">−</button>
+              <input id="detailBucketInput" type="number" inputmode="numeric" min="1" max="999" step="1" placeholder="待填" autocomplete="off" aria-label="桶号" />
+              <span class="bucket-unit">号</span>
+              <button type="button" class="detail-step" id="detailBucketPlus" aria-label="加 1">＋</button>
+            </div>
+          </div>
+
+          <div class="detail-rows">
+            <div class="detail-row"><span>品种</span><b id="detailType">葛根</b></div>
+            <div class="detail-row"><span>单价</span><b id="detailRate">30 元 / 100 斤</b></div>
+            <div class="detail-row"><span>实际金额</span><b id="detailExact">¥12.60</b></div>
+            <div class="detail-row"><span>记账时间</span><b id="detailTime">12月3日 14:05</b></div>
+          </div>
+
+          <div class="detail-edit detail-pay-edit">
+            <div class="detail-edit-label">收款 <em>现金 / 微信 / 未收</em></div>
+            <div class="pay-choice" id="detailPayChoice" role="group" aria-label="收款方式">
+              <button type="button" data-method="unpaid">未收</button>
+              <button type="button" data-method="cash">现金</button>
+              <button type="button" data-method="wechat">微信</button>
+            </div>
+          </div>
+
+          <button type="button" class="detail-delete" id="detailDelete">删除这条记录</button>
+          <button type="button" class="text-btn" data-detail-close>关闭</button>
+        </div>
+      </div>
+
+      <div class="onboarding" id="onboarding" aria-hidden="true">
+        <div class="onboard-top">
+          <div class="onboard-brand"><span class="onboard-mark">磨</span><span>MOLIN · 使用引导</span></div>
+          <button type="button" class="onboard-skip" id="onboardSkip">跳过</button>
+        </div>
+
+        <div class="onboard-body">
+          <section class="onboard-step is-active" data-step="0">
+            <div class="onboard-visual">
+              <div class="mini-product">
+                <div class="mini-product-text">
+                  <span>CURRENT · 品种</span>
+                  <b>葛根</b>
+                  <em>¥30 / 100斤</em>
+                </div>
+                <div class="mini-medal"><svg aria-hidden="true"><use href="#ill-ge"></use></svg></div>
+              </div>
+              <div class="mini-swipe">‹ SWIPE ›</div>
+            </div>
+            <p class="eyebrow">01 · 品种</p>
+            <h2>左右滑，换品种</h2>
+            <p>顶部只放一张品种图，左右滑动切换葛根、木薯、焦树、其他。只有葛根 30 元/100 斤，其他 20 元。</p>
+          </section>
+
+          <section class="onboard-step" data-step="1">
+            <div class="onboard-visual visual-keypad">
+              <div class="mini-amount"><span>实收</span><b>¥25</b><em>83斤 · 实际24.90</em></div>
+              <div class="mini-keys">
+                <i>1</i><i>2</i><i>3</i><i>4</i><i>5</i><i>6</i><i>7</i><i>8</i><i>9</i><i>.</i><i>0</i><i>⌫</i>
+              </div>
+            </div>
+            <p class="eyebrow">02 · 算价</p>
+            <h2>用内置键盘输入斤数</h2>
+            <p>不会弹系统键盘。输入重量后，大金额是实收，小字是实际算出来的价格，现金按 0.5 元取整。</p>
+          </section>
+
+          <section class="onboard-step" data-step="2">
+            <div class="onboard-visual">
+              <div class="mini-record">
+                <div class="mini-bucket">待填<span>桶号</span></div>
+                <div class="mini-record-main"><b>王阿姨</b><span>葛根 · 42斤 · 14:05</span><em>未收 · 桶号待补</em></div>
+                <div class="mini-record-price">¥12.5</div>
+              </div>
+            </div>
+            <p class="eyebrow">03 · 记账</p>
+            <h2>先保存，后补桶号和收款</h2>
+            <p>保存时只填顾客名字。桶号、现金或微信，之后在「记录」里点开这笔随时补。</p>
+          </section>
+        </div>
+
+        <div class="onboard-bottom">
+          <div class="onboard-dots" id="onboardDots"><i class="is-on"></i><i></i><i></i></div>
+          <button type="button" class="primary-btn" id="onboardNext">下一步</button>
+        </div>
+      </div>
+
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
+      <div class="sparks" id="sparks" aria-hidden="true"></div>
+    </div>
+
+    <p class="stage-caption">MOLIN · 磨粉算价</p>
+  </div>
+
+<script>
+(function(){
+  'use strict';
+
+  var PRODUCTS = [
+    { key:'ge',      name:'葛根', rate:30, ill:'ill-ge',      accent:'#0B0B0B', glow:'rgba(0,0,0,.04)', pic:'#0B0B0B' },
+    { key:'mushu',   name:'木薯', rate:20, ill:'ill-mushu',   accent:'#0B0B0B', glow:'rgba(0,0,0,.04)', pic:'#0B0B0B' },
+    { key:'jiaoshu', name:'焦树', rate:20, ill:'ill-jiaoshu', accent:'#0B0B0B', glow:'rgba(0,0,0,.04)', pic:'#0B0B0B' },
+    { key:'other',   name:'其他', rate:20, ill:'ill-other',   accent:'#0B0B0B', glow:'rgba(0,0,0,.04)', pic:'#0B0B0B' }
+  ];
+  var STORAGE_KEY = 'mofen_records_v1';
+  var MOTION_KEY = 'mofen_motion_v1';
+  var ONBOARD_KEY = 'mofen_onboard_v1';
+  var WEEK = '日一二三四五六';
+
+  function $(sel){ return document.querySelector(sel); }
+  function $$(sel){ return Array.prototype.slice.call(document.querySelectorAll(sel)); }
+  function pad(n){ return n < 10 ? '0' + n : '' + n; }
+
+  var els = {
+    sbTime: $('#sbTime'),
+    brandDate: $('#brandDate'),
+    recordsEyebrowDate: $('#recordsEyebrowDate'),
+    sumDate: $('#sumDate'),
+    productHero: $('#productHero'),
+    productStage: $('#productStage'),
+    productFront: $('#productFront'),
+    productBack: $('#productBack'),
+    priceMain: $('#priceMain'),
+    priceSub: $('#priceSub'),
+    weightDisplay: $('#weightDisplay'),
+    clearWeight: $('#clearWeight'),
+    keypad: $('#keypad'),
+    saveBtn: $('#saveBtn'),
+    recordsSub: $('#recordsSub'),
+    recordList: $('#recordList'),
+    filterBar: $('#filterBar'),
+    recordSearch: $('#recordSearch'),
+    clearSearch: $('#clearSearch'),
+    searchCount: $('#searchCount'),
+    appVersion: $('#appVersion'),
+    checkUpdateBtn: $('#checkUpdateBtn'),
+    detailLayer: $('#detailLayer'),
+    detailBucket: $('#detailBucket'),
+    detailBucketInput: $('#detailBucketInput'),
+    detailBucketMinus: $('#detailBucketMinus'),
+    detailBucketPlus: $('#detailBucketPlus'),
+    detailName: $('#detailName'),
+    detailMeta: $('#detailMeta'),
+    detailPrice: $('#detailPrice'),
+    detailType: $('#detailType'),
+    detailRate: $('#detailRate'),
+    detailExact: $('#detailExact'),
+    detailTime: $('#detailTime'),
+    detailPayChoice: $('#detailPayChoice'),
+    detailDelete: $('#detailDelete'),
+    detailPic: $('#detailPic'),
+    detailUse: $('#detailUse'),
+    sumPaid: $('#sumPaid'),
+    sumUnpaid: $('#sumUnpaid'),
+    sumCash: $('#sumCash'),
+    sumWechat: $('#sumWechat'),
+    sumCount: $('#sumCount'),
+    unpaidBadge: $('#unpaidBadge'),
+    viewCalc: $('#viewCalc'),
+    viewRecords: $('#viewRecords'),
+    sheetLayer: $('#sheetLayer'),
+    sheetPic: $('#sheetPic'),
+    sheetUse: $('#sheetUse'),
+    sheetPrice: $('#sheetPrice'),
+    sheetMeta: $('#sheetMeta'),
+    nameInput: $('#nameInput'),
+    confirmSave: $('#confirmSave'),
+    onboarding: $('#onboarding'),
+    onboardSkip: $('#onboardSkip'),
+    onboardNext: $('#onboardNext'),
+    onboardDots: $('#onboardDots'),
+    showGuideBtn: $('#showGuideBtn'),
+    cloudPanel: $('#cloudPanel'),
+    cloudSub: $('#cloudSub'),
+    cloudAction: $('#cloudAction'),
+    cloudLayer: $('#cloudLayer'),
+    cloudStatusDot: $('#cloudStatusDot'),
+    cloudStatusTitle: $('#cloudStatusTitle'),
+    cloudStatusDetail: $('#cloudStatusDetail'),
+    cloudRepoName: $('#cloudRepoName'),
+    cloudHelp: $('#cloudHelp'),
+    cloudTokenInput: $('#cloudTokenInput'),
+    cloudSaveBtn: $('#cloudSaveBtn'),
+    cloudSyncNowBtn: $('#cloudSyncNowBtn'),
+    cloudDisableBtn: $('#cloudDisableBtn'),
+    openPatBtn: $('#openPatBtn'),
+    copyRepoBtn: $('#copyRepoBtn'),
+    toast: $('#toast'),
+    sparks: $('#sparks'),
+    tabPill: $('#tabPill')
+  };
+
+  var state = {
+    weight: '',
+    filter: 'all',
+    search: '',
+    detailId: null,
+    onboardStep: 0,
+    data: null
+  };
+  var currentIndex = 0;
+  var flipping = false;
+  var flipTimer = null;
+  var dragStart = null;
+  var lastSwipeAt = 0;
+  var sheetCtx = null;
+  var toastTimer = null;
+
+  /* ---------- 动效开关 ---------- */
+  function motionOn(){ return !document.documentElement.classList.contains('motion-off'); }
+  function syncMotionUI(on){
+    $$('.motion-toggle').forEach(function(btn){
+      btn.classList.toggle('is-on', on);
+      btn.setAttribute('aria-checked', String(on));
+      btn.setAttribute('aria-label', on ? '关闭动画效果' : '开启动画效果');
+    });
+  }
+  function setMotion(on, announce){
+    document.documentElement.classList.toggle('motion-off', !on);
+    try{ localStorage.setItem(MOTION_KEY, on ? 'on' : 'off'); }catch(e){}
+    syncMotionUI(on);
+    if(!on){
+      if(els.productHero){
+        els.productHero.style.setProperty('--tx', 0);
+        els.productHero.style.setProperty('--ty', 0);
+      }
+      if(flipping) finishFlip();
+      updatePrice();
+    }
+    if(announce) showToast(on ? '动效已开启' : '动效已关闭');
+  }
+  $$('.motion-toggle').forEach(function(btn){
+    btn.addEventListener('click', function(){ setMotion(!motionOn(), true); });
+  });
+
+  /* ---------- 工具 ---------- */
+  function parseWeight(v){
+    var n = parseFloat(String(v).replace(',', '.'));
+    return isFinite(n) ? n : 0;
+  }
+  function calc(weight, rate){
+    var exact = weight * rate / 100;
+    return { exact: exact, rounded: Math.round(exact * 2) / 2 };
+  }
+  function fmtW(n){
+    var r = Math.round(n * 100) / 100;
+    return String(r);
+  }
+  function fmtMoney(n){
+    var r = Math.round(n * 10) / 10;
+    return Number.isInteger(r) ? String(r) : r.toFixed(1);
+  }
+  function esc(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c];
+    });
+  }
+  function startOfDay(d){ var x = new Date(d); x.setHours(0,0,0,0); return x; }
+  function dayDiff(d){
+    return Math.round((startOfDay(new Date()).getTime() - startOfDay(d).getTime()) / 86400000);
+  }
+  function dayMain(d){
+    var diff = dayDiff(d);
+    if(diff === 0) return '今天';
+    if(diff === 1) return '昨天';
+    return (d.getMonth() + 1) + '月' + d.getDate() + '日';
+  }
+  function daySub(d){
+    var diff = dayDiff(d);
+    if(diff === 0 || diff === 1) return (d.getMonth() + 1) + '月' + d.getDate() + '日';
+    return '周' + WEEK.charAt(d.getDay());
+  }
+
+  /* ---------- 数据 ---------- */
+  function hasAndroid(name){
+    return !!(window.MolinAndroid && typeof window.MolinAndroid[name] === 'function');
+  }
+  function callAndroid(name, arg){
+    try{
+      if(window.MolinAndroid && typeof window.MolinAndroid[name] === 'function'){
+        return window.MolinAndroid[name](arg);
+      }
+    }catch(e){}
+    return null;
+  }
+  function mirrorNative(){
+    if(state && state.data) callAndroid('mirrorRecords', JSON.stringify(state.data));
+  }
+  function loadData(){
+    var local = null, nativeData = null;
+    try{
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if(raw){
+        var parsed = JSON.parse(raw);
+        if(parsed && Array.isArray(parsed.records)) local = parsed;
+      }
+    }catch(e){}
+    var nativeRaw = callAndroid('getMirroredRecords');
+    if(nativeRaw){
+      try{
+        var n = JSON.parse(nativeRaw);
+        if(n && Array.isArray(n.records)) nativeData = n;
+      }catch(e){}
+    }
+    if(local){
+      if(local.records.length === 0 && nativeData && nativeData.records.length) return nativeData;
+      return local;
+    }
+    if(nativeData) return nativeData;
+    var fresh = { records: [] };
+    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(fresh)); }catch(e){}
+    return fresh;
+  }
+  function persist(){
+    try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state.data)); }catch(e){}
+    mirrorNative();
+  }
+
+  /* ---------- 时间 ---------- */
+  function updateClock(){
+    var d = new Date();
+    els.sbTime.textContent = d.getHours() + ':' + pad(d.getMinutes());
+    var micro = (d.getMonth() + 1) + '.' + pad(d.getDate());
+    els.brandDate.textContent = 'MOLIN · ' + micro;
+    els.recordsEyebrowDate.textContent = micro;
+    els.sumDate.textContent = (d.getMonth() + 1) + '月' + d.getDate() + '日';
+  }
+  updateClock();
+
+  /* ---------- 品种 ---------- */
+  function currentProduct(){ return PRODUCTS[currentIndex]; }
+  function faceStyle(p){
+    return '--accent:' + p.accent + ';--glow:' + p.glow + ';--pic:' + p.pic;
+  }
+  function productFaceHTML(p, idx){
+    var dots = '';
+    for(var i = 0; i < PRODUCTS.length; i++){
+      var on = i === idx;
+      dots += '<button type="button" class="ph-dot' + (on ? ' is-on' : '') + '" data-index="' + i + '"' +
+        (on ? ' aria-current="true"' : '') + ' aria-label="切换到' + PRODUCTS[i].name + '"><span></span></button>';
+    }
+    return '<div class="ph-bg"></div>' +
+      '<div class="ph-info">' +
+        '<div class="ph-kicker"><span>CURRENT · 当前品种</span><span class="ph-index">' + pad(idx + 1) + ' / ' + pad(PRODUCTS.length) + '</span></div>' +
+        '<div class="ph-name">' + p.name + '</div>' +
+        '<div class="ph-rate"><span class="ph-cur">¥</span><b>' + p.rate + '</b><span class="ph-unit">/ 100 斤</span></div>' +
+        '<div class="ph-bottom">' +
+          '<div class="ph-dots">' + dots + '</div>' +
+          '<span class="ph-swipe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16M7 9l-3 3 3 3M17 9l3 3-3 3"/></svg>SWIPE</span>' +
+        '</div>' +
+      '</div>' +
+      '<div class="ph-pic-wrap"><span class="ph-ring"></span><span class="ph-pic"><svg aria-hidden="true"><use href="#' + p.ill + '"></use></svg></span></div>' +
+      '<span class="ph-sweep"></span>';
+  }
+  function renderFace(face, p, idx){
+    face.setAttribute('style', faceStyle(p));
+    face.innerHTML = productFaceHTML(p, idx);
+  }
+  function setHeroLabel(){
+    var p = currentProduct();
+    els.productHero.setAttribute('aria-label', p.name + '，' + p.rate + ' 元每 100 斤，左右滑动切换品种');
+  }
+  function renderProduct(){
+    renderFace(els.productFront, currentProduct(), currentIndex);
+    var ni = (currentIndex + 1) % PRODUCTS.length;
+    renderFace(els.productBack, PRODUCTS[ni], ni);
+    setHeroLabel();
+  }
+  function finishFlip(){
+    if(!flipping) return;
+    clearTimeout(flipTimer);
+    flipTimer = null;
+    els.productStage.classList.add('no-anim');
+    els.productStage.classList.remove('flip-next','flip-prev');
+    renderFace(els.productFront, PRODUCTS[currentIndex], currentIndex);
+    var ni = (currentIndex + 1) % PRODUCTS.length;
+    renderFace(els.productBack, PRODUCTS[ni], ni);
+    void els.productStage.offsetWidth;
+    els.productStage.classList.remove('no-anim');
+    els.productHero.classList.remove('is-flipping');
+    flipping = false;
+  }
+  function flipTo(targetIndex, dir){
+    if(flipping || targetIndex === currentIndex) return;
+    if(!motionOn()){
+      currentIndex = targetIndex;
+      renderProduct();
+      updatePrice();
+      return;
+    }
+    flipping = true;
+    var target = PRODUCTS[targetIndex];
+    renderFace(els.productBack, target, targetIndex);
+    currentIndex = targetIndex;
+    setHeroLabel();
+    updatePrice();
+    els.productHero.classList.add('is-flipping');
+    els.productStage.classList.add(dir > 0 ? 'flip-next' : 'flip-prev');
+    flipTimer = setTimeout(finishFlip, 860);
+  }
+
+  els.productHero.addEventListener('pointerdown', function(e){
+    if(flipping) return;
+    if(e.pointerType === 'mouse' && e.button !== 0) return;
+    dragStart = { x: e.clientX, y: e.clientY };
+  });
+  els.productHero.addEventListener('pointerup', function(e){
+    if(!dragStart) return;
+    var dx = e.clientX - dragStart.x;
+    var dy = e.clientY - dragStart.y;
+    dragStart = null;
+    if(Math.abs(dx) < 30 || Math.abs(dx) < Math.abs(dy)) return;
+    var dir = dx < 0 ? 1 : -1;
+    lastSwipeAt = Date.now();
+    flipTo((currentIndex + dir + PRODUCTS.length) % PRODUCTS.length, dir);
+  });
+  els.productHero.addEventListener('pointercancel', function(){ dragStart = null; });
+  els.productHero.addEventListener('pointerleave', function(){
+    dragStart = null;
+    if(els.productHero){ els.productHero.style.setProperty('--tx', 0); els.productHero.style.setProperty('--ty', 0); }
+  });
+  els.productHero.addEventListener('pointermove', function(e){
+    if(!motionOn() || e.pointerType === 'touch') return;
+    var r = els.productHero.getBoundingClientRect();
+    var x = ((e.clientX - r.left) / r.width - .5) * 2;
+    var y = ((e.clientY - r.top) / r.height - .5) * 2;
+    els.productHero.style.setProperty('--tx', x.toFixed(3));
+    els.productHero.style.setProperty('--ty', y.toFixed(3));
+  });
+  els.productHero.addEventListener('click', function(e){
+    var dot = e.target.closest('.ph-dot');
+    if(!dot) return;
+    if(Date.now() - lastSwipeAt < 300) return;
+    var idx = parseInt(dot.getAttribute('data-index'), 10);
+    if(!isFinite(idx) || idx === currentIndex) return;
+    flipTo(idx, idx > currentIndex ? 1 : -1);
+  });
+
+  /* ---------- 算价 ---------- */
+  function setAmount(target){
+    target = Math.max(0, target);
+    els.priceMain.textContent = fmtMoney(target);
+    if(!motionOn()) return;
+    var amountBox = els.priceMain.closest('.price-amount');
+    if(amountBox){
+      amountBox.classList.remove('is-bump');
+      void amountBox.offsetWidth;
+      amountBox.classList.add('is-bump');
+    }
+  }
+  function updatePrice(){
+    var w = parseWeight(state.weight);
+    var prod = currentProduct();
+    var ok = w > 0;
+
+    els.saveBtn.disabled = !ok;
+    els.weightDisplay.textContent = state.weight === '' ? '0' : state.weight;
+    els.weightDisplay.classList.toggle('is-empty', state.weight === '');
+    els.clearWeight.disabled = state.weight === '';
+
+    if(!ok){
+      setAmount(0);
+      els.priceSub.textContent = '输入重量 · 自动算价';
+      return;
+    }
+
+    var p = calc(w, prod.rate);
+    setAmount(p.rounded);
+    els.priceSub.innerHTML = '实际 <b>¥' + p.exact.toFixed(2) + '</b><span class="sep">·</span>' + fmtW(w) + ' 斤 × ' + prod.rate + ' 元 / 100 斤';
+    if(motionOn()){
+      els.priceSub.classList.remove('sub-in');
+      void els.priceSub.offsetWidth;
+      els.priceSub.classList.add('sub-in');
+    }
+  }
+
+  function bumpWeight(){
+    if(!motionOn()) return;
+    els.weightDisplay.classList.remove('is-bump');
+    void els.weightDisplay.offsetWidth;
+    els.weightDisplay.classList.add('is-bump');
+  }
+  function pressKey(k){
+    var w = state.weight;
+    if(k === 'back'){
+      w = w.slice(0, -1);
+    }else if(k === '.'){
+      if(w.indexOf('.') !== -1) return;
+      w = w === '' ? '0.' : w + '.';
+    }else{
+      var parts = w.split('.');
+      if(parts.length === 1){
+        if(parts[0].length >= 6) return;
+        if(w === '0') w = k;
+        else w += k;
+      }else{
+        if(parts[1].length >= 2) return;
+        w += k;
+      }
+    }
+    state.weight = w;
+    updatePrice();
+    bumpWeight();
+  }
+
+  els.keypad.addEventListener('click', function(e){
+    var key = e.target.closest('.key');
+    if(!key) return;
+    pressKey(key.getAttribute('data-key'));
+  });
+  els.keypad.addEventListener('pointerdown', function(e){
+    if(!motionOn()) return;
+    var key = e.target.closest('.key');
+    if(!key) return;
+    var r = key.getBoundingClientRect();
+    var ripple = document.createElement('span');
+    ripple.className = 'ripple';
+    ripple.style.left = (e.clientX - r.left) + 'px';
+    ripple.style.top = (e.clientY - r.top) + 'px';
+    key.appendChild(ripple);
+    setTimeout(function(){ ripple.remove(); }, 600);
+  });
+  els.clearWeight.addEventListener('click', function(){
+    state.weight = '';
+    updatePrice();
+    bumpWeight();
+  });
+
+  document.addEventListener('keydown', function(e){
+    if(els.sheetLayer.classList.contains('is-open')) return;
+    if(!els.viewCalc.classList.contains('is-active')) return;
+    if(e.target.closest && e.target.closest('.motion-toggle')) return;
+    if(e.metaKey || e.ctrlKey || e.altKey) return;
+    if(/^[0-9]$/.test(e.key)){ e.preventDefault(); pressKey(e.key); }
+    else if(e.key === '.'){ e.preventDefault(); pressKey('.'); }
+    else if(e.key === 'Backspace'){ e.preventDefault(); pressKey('back'); }
+    else if((e.key === 'Enter' || e.key === '=') && !els.saveBtn.disabled){ e.preventDefault(); openSheet(); }
+  });
+
+  /* ---------- 保存记录 ---------- */
+  function validateSheet(){
+    els.confirmSave.disabled = els.nameInput.value.trim().length === 0;
+  }
+  function openSheet(){
+    var w = parseWeight(state.weight);
+    if(!(w > 0)) return;
+    var t = currentProduct();
+    var p = calc(w, t.rate);
+    sheetCtx = { w: w, t: t, p: p };
+
+    els.nameInput.value = '';
+    els.sheetPrice.textContent = fmtMoney(p.rounded);
+    els.sheetMeta.textContent = t.name + ' · ' + fmtW(w) + ' 斤 · 实际 ' + p.exact.toFixed(2) + ' 元';
+    els.sheetPic.style.background = t.pic;
+    els.sheetUse.setAttribute('href', '#' + t.ill);
+    validateSheet();
+    els.sheetLayer.classList.add('is-open');
+  }
+  function closeSheet(){
+    els.sheetLayer.classList.remove('is-open');
+    els.nameInput.blur();
+    sheetCtx = null;
+  }
+  els.saveBtn.addEventListener('click', openSheet);
+  els.nameInput.addEventListener('input', validateSheet);
+  els.sheetLayer.addEventListener('click', function(e){
+    if(e.target.closest('[data-close]')) closeSheet();
+  });
+  document.addEventListener('keydown', function(e){
+    if(e.key !== 'Escape') return;
+    if(els.detailLayer.classList.contains('is-open')){ closeDetail(); return; }
+    if(els.sheetLayer.classList.contains('is-open')) closeSheet();
+  });
+
+  els.confirmSave.addEventListener('click', function(){
+    if(els.confirmSave.disabled || !sheetCtx) return;
+    var name = els.nameInput.value.trim();
+    if(!name) return;
+
+    var rec = {
+      id: 'r' + Date.now() + Math.random().toString(36).slice(2, 7),
+      name: name,
+      bucket: null,
+      typeKey: sheetCtx.t.key,
+      typeName: sheetCtx.t.name,
+      rate: sheetCtx.t.rate,
+      weight: sheetCtx.w,
+      price: sheetCtx.p.rounded,
+      exact: sheetCtx.p.exact,
+      paid: false,
+      payMethod: null,
+      ts: Date.now()
+    };
+    state.data.records.unshift(rec);
+    persist();
+    renderRecords();
+    closeSheet();
+
+    state.weight = '';
+    updatePrice();
+
+    showToast('已保存 · ' + rec.name + ' · ¥' + fmtMoney(rec.price) + ' · 桶号收款待补');
+    if(motionOn()) setTimeout(sparkBurst, 520);
+  });
+
+  function sparkBurst(){
+    if(!motionOn()) return;
+    var pr = document.querySelector('.phone').getBoundingClientRect();
+    var br = els.saveBtn.getBoundingClientRect();
+    var cx = br.left - pr.left + br.width / 2;
+    var cy = br.top - pr.top + br.height / 2;
+    for(var i = 0; i < 14; i++){
+      var s = document.createElement('i');
+      var a = (Math.PI * 2 * i / 14) + Math.random() * .35;
+      var d = 34 + Math.random() * 78;
+      s.style.setProperty('--dx', (Math.cos(a) * d).toFixed(1) + 'px');
+      s.style.setProperty('--dy', (Math.sin(a) * d - 18).toFixed(1) + 'px');
+      s.style.left = cx + 'px';
+      s.style.top = cy + 'px';
+      s.style.animationDelay = (Math.random() * .07).toFixed(2) + 's';
+      els.sparks.appendChild(s);
+      (function(el){ setTimeout(function(){ el.remove(); }, 980); })(s);
+    }
+  }
+
+  /* ---------- 提示 ---------- */
+  function showToast(msg){
+    els.toast.textContent = msg;
+    els.toast.classList.add('is-show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){
+      els.toast.classList.remove('is-show');
+    }, 2300);
+  }
+
+  /* ---------- 记录 ---------- */
+  var EMPTY_ICON = '<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1.4 12.3a1.5 1.5 0 0 1-1.5 1.3h-8.2a1.5 1.5 0 0 1-1.5-1.3L5 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>';
+
+  function sumOf(arr){ return arr.reduce(function(s, r){ return s + r.price; }, 0); }
+
+  function updateBadge(){
+    var n = state.data.records.filter(function(r){ return !r.paid; }).length;
+    if(n > 0){
+      els.unpaidBadge.style.display = 'flex';
+      els.unpaidBadge.textContent = n > 9 ? '9+' : String(n);
+    }else{
+      els.unpaidBadge.style.display = 'none';
+    }
+  }
+
+  function emptyHTML(total){
+    var title, sub, btn = '';
+    if(total === 0){
+      title = '还没有桶账记录';
+      sub = '算好价保存第一笔；桶号和收款之后在记录里补';
+      btn = '<button type="button" id="goCalc">去算第一笔</button>';
+    }else if(state.search){
+      title = '没有找到记录';
+      sub = '换个名字、桶号或品种试试';
+    }else if(state.filter === 'unpaid'){
+      title = '没有未收款的记录';
+      sub = '钱都收齐了，真不错';
+    }else{
+      title = '还没有已收款记录';
+      sub = '收到钱后点一下状态，就会记到这里';
+    }
+    return '<div class="empty"><div class="empty-icon">' + EMPTY_ICON + '</div>' +
+      '<h3>' + title + '</h3><p>' + sub + '</p>' + btn + '</div>';
+  }
+
+  function recordHTML(r){
+    var d = new Date(r.ts);
+    var time = d.getHours() + ':' + pad(d.getMinutes());
+    var dotClass = 'other';
+    if(r.typeKey === 'ge' || r.typeKey === 'mushu' || r.typeKey === 'jiaoshu') dotClass = r.typeKey;
+    var hasBucket = r.bucket !== null && r.bucket !== undefined && r.bucket !== '';
+    var bucketHTML = hasBucket
+      ? '<div class="bucket"><b>' + esc(r.bucket) + '</b><span>号桶</span></div>'
+      : '<div class="bucket is-pending"><b>待填</b><span>桶号</span></div>';
+    var statusText = r.paid ? (r.payMethod === 'wechat' ? '微信' : (r.payMethod === 'cash' ? '现金' : '已收')) : '未收';
+    return '<article class="record" data-id="' + esc(r.id) + '">' +
+      bucketHTML +
+      '<div class="rec-main"><div class="rec-name">' + esc(r.name) + '</div>' +
+        '<div class="rec-meta"><i class="type-dot ' + dotClass + '"></i>' + esc(r.typeName) + ' · ' + fmtW(r.weight) + ' 斤 <span class="sep">·</span> ' + time + '</div></div>' +
+      '<div class="rec-right"><div class="rec-price"><span class="rmb">¥</span>' + fmtMoney(r.price) + '</div>' +
+        '<span class="status ' + (r.paid ? 'paid' : 'unpaid') + ' readonly">' + statusText + '</span></div>' +
+    '</article>';
+  }
+
+  function renderRecords(){
+    updateClock();
+    var records = state.data.records.slice().sort(function(a, b){ return b.ts - a.ts; });
+    var startToday = startOfDay(new Date()).getTime();
+    var today = records.filter(function(r){ return r.ts >= startToday; });
+    var paidToday = today.filter(function(r){ return r.paid; });
+    var paidTodayCash = today.filter(function(r){ return r.paid && r.payMethod !== 'wechat'; });
+    var paidTodayWechat = today.filter(function(r){ return r.paid && r.payMethod === 'wechat'; });
+    var unpaidToday = today.filter(function(r){ return !r.paid; });
+    var unpaidAll = records.filter(function(r){ return !r.paid; });
+
+    els.sumPaid.textContent = fmtMoney(sumOf(paidToday));
+    els.sumUnpaid.textContent = fmtMoney(sumOf(unpaidToday));
+    els.sumCash.textContent = '¥' + fmtMoney(sumOf(paidTodayCash));
+    els.sumWechat.textContent = '¥' + fmtMoney(sumOf(paidTodayWechat));
+    els.sumCount.innerHTML = today.length + '<small>笔</small>';
+
+    if(records.length === 0){
+      els.recordsSub.textContent = '还没有记录';
+    }else if(unpaidAll.length){
+      els.recordsSub.textContent = '共 ' + records.length + ' 笔 · 未收 ' + unpaidAll.length + ' 笔';
+    }else{
+      els.recordsSub.textContent = '共 ' + records.length + ' 笔 · 全部收齐';
+    }
+    updateBadge();
+
+    $$('#filterBar .chip').forEach(function(c){
+      c.classList.toggle('is-on', c.getAttribute('data-filter') === state.filter);
+    });
+
+    var q = state.search.trim().toLowerCase();
+    var filtered = records.filter(function(r){
+      if(state.filter === 'paid' && !r.paid) return false;
+      if(state.filter === 'unpaid' && r.paid) return false;
+      if(!q) return true;
+      return String(r.name).toLowerCase().indexOf(q) !== -1 ||
+        (r.bucket ? String(r.bucket) : '').indexOf(q) !== -1 ||
+        String(r.typeName).toLowerCase().indexOf(q) !== -1;
+    });
+
+    els.recordSearch.value = state.search;
+    els.clearSearch.hidden = !state.search;
+    els.searchCount.hidden = !q;
+    els.searchCount.textContent = q ? (filtered.length + ' 笔') : '';
+
+    if(filtered.length === 0){
+      els.recordList.innerHTML = emptyHTML(records.length);
+      return;
+    }
+
+    var groups = [];
+    var map = {};
+    filtered.forEach(function(r){
+      var day = startOfDay(new Date(r.ts));
+      var key = day.getTime();
+      if(!map[key]){ map[key] = { day: day, items: [] }; groups.push(map[key]); }
+      map[key].items.push(r);
+    });
+
+    var html = '';
+    groups.forEach(function(g){
+      html += '<div class="day-head"><span><b>' + dayMain(g.day) + '</b>' + daySub(g.day) + '</span>' +
+        '<span>' + g.items.length + ' 笔 · ¥' + fmtMoney(sumOf(g.items)) + '</span></div>';
+      g.items.forEach(function(r){ html += recordHTML(r); });
+    });
+    els.recordList.innerHTML = html;
+  }
+
+  els.filterBar.addEventListener('click', function(e){
+    var chip = e.target.closest('.chip');
+    if(!chip) return;
+    state.filter = chip.getAttribute('data-filter');
+    renderRecords();
+  });
+
+  els.recordSearch.addEventListener('input', function(){
+    state.search = this.value;
+    renderRecords();
+  });
+  els.clearSearch.addEventListener('click', function(){
+    state.search = '';
+    els.recordSearch.value = '';
+    renderRecords();
+    els.recordSearch.focus();
+  });
+
+  els.recordList.addEventListener('click', function(e){
+    var go = e.target.closest('#goCalc');
+    if(go){ setTab('calc'); return; }
+    var card = e.target.closest('.record');
+    if(card) openDetail(card.getAttribute('data-id'));
+  });
+
+  /* ---------- 记录详情 ---------- */
+  function currentDetailRecord(){
+    return state.data.records.find(function(r){ return r.id === state.detailId; });
+  }
+  function updateDetailBucketUI(rec){
+    var has = rec.bucket !== null && rec.bucket !== undefined && rec.bucket !== '';
+    els.detailBucket.textContent = has ? (rec.bucket + '号桶') : '待填桶号';
+    els.detailBucket.classList.toggle('is-pending', !has);
+  }
+  function updateDetailPayUI(rec){
+    var method = rec.paid ? (rec.payMethod === 'wechat' ? 'wechat' : 'cash') : 'unpaid';
+    $$('#detailPayChoice button').forEach(function(btn){
+      var on = btn.getAttribute('data-method') === method;
+      btn.classList.toggle('is-on', on);
+      btn.setAttribute('aria-pressed', String(on));
+    });
+  }
+  function openDetail(id){
+    var rec = state.data.records.find(function(r){ return r.id === id; });
+    if(!rec) return;
+    state.detailId = id;
+    var d = new Date(rec.ts);
+    var time = d.getHours() + ':' + pad(d.getMinutes());
+    updateDetailBucketUI(rec);
+    els.detailBucketInput.value = rec.bucket ? String(rec.bucket) : '';
+    els.detailName.textContent = rec.name;
+    els.detailMeta.textContent = rec.typeName + ' · ' + fmtW(rec.weight) + ' 斤 · ' + time;
+    els.detailPrice.textContent = fmtMoney(rec.price);
+    els.detailType.textContent = rec.typeName;
+    els.detailRate.textContent = rec.rate + ' 元 / 100 斤';
+    els.detailExact.textContent = '¥' + rec.exact.toFixed(2);
+    els.detailTime.textContent = (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + time;
+    updateDetailPayUI(rec);
+    var ill = rec.typeKey === 'mushu' ? 'ill-mushu' : rec.typeKey === 'jiaoshu' ? 'ill-jiaoshu' : (rec.typeKey === 'other' ? 'ill-other' : 'ill-ge');
+    els.detailUse.setAttribute('href', '#' + ill);
+    els.detailPic.style.background = '#0B0B0B';
+    els.detailLayer.classList.add('is-open');
+  }
+  function closeDetail(){
+    els.detailLayer.classList.remove('is-open');
+    state.detailId = null;
+  }
+  els.detailLayer.addEventListener('click', function(e){
+    if(e.target.closest('[data-detail-close]')) closeDetail();
+  });
+  els.detailBucketInput.addEventListener('input', function(){
+    var rec = currentDetailRecord();
+    if(!rec) return;
+    var raw = this.value.trim();
+    var n = parseInt(raw, 10);
+    if(raw === ''){
+      rec.bucket = null;
+    }else if(isFinite(n) && n > 0){
+      rec.bucket = Math.min(999, n);
+    }else{
+      return;
+    }
+    persist();
+    renderRecords();
+    updateDetailBucketUI(rec);
+  });
+  els.detailBucketInput.addEventListener('blur', function(){
+    var rec = currentDetailRecord();
+    if(!rec) return;
+    var raw = this.value.trim();
+    var n = parseInt(raw, 10);
+    if(raw === '' || !isFinite(n) || n < 1){
+      rec.bucket = null;
+      this.value = '';
+      persist();
+      renderRecords();
+      updateDetailBucketUI(rec);
+    }else{
+      rec.bucket = Math.min(999, n);
+      this.value = String(rec.bucket);
+      persist();
+      renderRecords();
+      updateDetailBucketUI(rec);
+    }
+  });
+  els.detailBucketMinus.addEventListener('click', function(){
+    var rec = currentDetailRecord();
+    if(!rec) return;
+    rec.bucket = Math.max(1, (rec.bucket || 1) - 1);
+    els.detailBucketInput.value = String(rec.bucket);
+    persist();
+    renderRecords();
+    updateDetailBucketUI(rec);
+  });
+  els.detailBucketPlus.addEventListener('click', function(){
+    var rec = currentDetailRecord();
+    if(!rec) return;
+    rec.bucket = Math.min(999, (rec.bucket || 0) + 1);
+    els.detailBucketInput.value = String(rec.bucket);
+    persist();
+    renderRecords();
+    updateDetailBucketUI(rec);
+  });
+  els.detailPayChoice.addEventListener('click', function(e){
+    var btn = e.target.closest('button[data-method]');
+    if(!btn) return;
+    var rec = currentDetailRecord();
+    if(!rec) return;
+    var method = btn.getAttribute('data-method');
+    if(method === 'unpaid'){
+      rec.paid = false;
+      rec.payMethod = null;
+    }else{
+      rec.paid = true;
+      rec.payMethod = method;
+    }
+    persist();
+    renderRecords();
+    updateDetailPayUI(rec);
+  });
+  els.detailDelete.addEventListener('click', function(){
+    var rec = currentDetailRecord();
+    if(!rec) return;
+    if(confirm('删除「' + rec.name + '」的这条记录？')){
+      state.data.records = state.data.records.filter(function(r){ return r.id !== rec.id; });
+      persist();
+      renderRecords();
+      closeDetail();
+      showToast('已删除记录');
+    }
+  });
+
+  /* ---------- 在线更新入口 ---------- */
+  els.checkUpdateBtn.addEventListener('click', function(){
+    if(window.MolinAndroid && typeof window.MolinAndroid.checkForUpdates === 'function'){
+      try{ window.MolinAndroid.checkForUpdates(); }catch(e){ showToast('检查更新失败'); }
+    }else{
+      showToast('更新检查仅在手机 App 内可用');
+    }
+  });
+  if(window.MolinAndroid && typeof window.MolinAndroid.getVersionName === 'function'){
+    try{
+      var appV = window.MolinAndroid.getVersionName();
+      if(appV) els.appVersion.textContent = appV;
+    }catch(e){}
+  }
+
+  /* ---------- 云端备份 ---------- */
+  function getCloudStatus(){
+    var s = null;
+    var raw = callAndroid('getCloudStatus');
+    if(raw){
+      try{ s = JSON.parse(raw); }catch(e){}
+    }
+    if(!s) s = { configured:false, repo:'', lastSync:0, lastResult:'', ok:false };
+    return s;
+  }
+  function fmtCloudTime(ts){
+    if(!ts) return '';
+    var d = new Date(ts);
+    return (d.getMonth() + 1) + '月' + d.getDate() + '日 ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  }
+  function refreshCloudUI(){
+    var s = getCloudStatus();
+    var configured = !!s.configured;
+    var sub = '未开启 · 点此设置';
+    if(configured){
+      sub = s.lastSync ? ('每晚自动 · 上次 ' + fmtCloudTime(s.lastSync)) : '已开启 · 等待首次备份';
+      if(s.lastResult && s.ok === false) sub = '上次备份失败 · 点此查看';
+    }
+    els.cloudSub.textContent = sub;
+    els.cloudSub.classList.toggle('is-error', configured && s.ok === false);
+    els.cloudAction.textContent = configured ? '管理' : '设置';
+    els.cloudStatusDot.classList.toggle('is-on', configured);
+    els.cloudStatusTitle.textContent = configured ? '已开启' : '未开启';
+    var detail = configured
+      ? (s.lastSync ? ((s.lastResult || '已备份') + ' · ' + fmtCloudTime(s.lastSync)) : '已开启，等待首次自动备份。')
+      : '记录只保存在本机，尚未上传。';
+    els.cloudStatusDetail.textContent = detail;
+    els.cloudRepoName.textContent = s.repo || '—';
+    els.cloudSyncNowBtn.hidden = !configured;
+    els.cloudDisableBtn.hidden = !configured;
+    els.cloudHelp.hidden = configured;
+    els.cloudTokenInput.placeholder = configured ? '已设置 · 留空保持不变' : '粘贴 GitHub 令牌';
+    if(!configured) els.cloudTokenInput.value = '';
+  }
+  function openCloudSheet(){
+    refreshCloudUI();
+    els.cloudTokenInput.value = '';
+    els.cloudSaveBtn.disabled = false;
+    els.cloudSaveBtn.textContent = '保存并验证';
+    els.cloudLayer.classList.add('is-open');
+  }
+  function closeCloudSheet(){
+    els.cloudLayer.classList.remove('is-open');
+    els.cloudTokenInput.blur();
+  }
+  els.cloudPanel.addEventListener('click', openCloudSheet);
+  els.cloudPanel.addEventListener('keydown', function(e){
+    if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openCloudSheet(); }
+  });
+  els.cloudLayer.addEventListener('click', function(e){
+    if(e.target.closest('[data-cloud-close]')) closeCloudSheet();
+  });
+  els.openPatBtn.addEventListener('click', function(){
+    if(hasAndroid('openPatPage')){
+      callAndroid('openPatPage');
+    }else{
+      showToast('请在手机 App 内打开');
+    }
+  });
+  els.copyRepoBtn.addEventListener('click', function(){
+    var repo = getCloudStatus().repo;
+    if(!repo) return;
+    if(hasAndroid('copyText')){
+      callAndroid('copyText', repo);
+      showToast('仓库名已复制');
+    }else if(navigator.clipboard){
+      navigator.clipboard.writeText(repo).then(function(){ showToast('仓库名已复制'); }, function(){ showToast('复制失败'); });
+    }
+  });
+  els.cloudSaveBtn.addEventListener('click', function(){
+    var token = els.cloudTokenInput.value.trim();
+    var s = getCloudStatus();
+    if(!token && s.configured){ closeCloudSheet(); return; }
+    if(!token){ showToast('请先粘贴 GitHub 令牌'); return; }
+    if(!hasAndroid('saveCloudToken')){ showToast('云备份设置仅在手机 App 内可用'); return; }
+    els.cloudSaveBtn.disabled = true;
+    els.cloudSaveBtn.textContent = '验证中…';
+    callAndroid('saveCloudToken', token);
+  });
+  els.cloudSyncNowBtn.addEventListener('click', function(){
+    if(!hasAndroid('syncNow')){ showToast('云备份仅在手机 App 内可用'); return; }
+    els.cloudSyncNowBtn.disabled = true;
+    els.cloudSyncNowBtn.textContent = '备份中…';
+    callAndroid('syncNow');
+  });
+  els.cloudDisableBtn.addEventListener('click', function(){
+    if(!confirm('关闭云备份？本机记录不会被删除。')) return;
+    callAndroid('clearCloudToken');
+    refreshCloudUI();
+    closeCloudSheet();
+    showToast('云备份已关闭');
+  });
+  window.__cloudTokenResult = function(res){
+    els.cloudSaveBtn.disabled = false;
+    els.cloudSaveBtn.textContent = '保存并验证';
+    if(res && res.ok){
+      els.cloudTokenInput.value = '';
+      closeCloudSheet();
+      showToast(res.message || '云备份已开启');
+      refreshCloudUI();
+    }else{
+      showToast((res && res.message) || '令牌验证失败');
+    }
+  };
+  window.__cloudSyncDone = function(res){
+    els.cloudSyncNowBtn.disabled = false;
+    els.cloudSyncNowBtn.textContent = '立即备份一次';
+    refreshCloudUI();
+    showToast((res && res.message) || ((res && res.ok) ? '备份完成' : '备份失败'));
+  };
+
+  window.__androidBack = function(){
+    var cl = document.getElementById('cloudLayer');
+    if(cl && cl.classList.contains('is-open')){
+      closeCloudSheet();
+      return true;
+    }
+    var dl = document.getElementById('detailLayer');
+    if(dl && dl.classList.contains('is-open')){
+      var dc = dl.querySelector('[data-detail-close]');
+      if(dc) dc.click();
+      return true;
+    }
+    var sl = document.getElementById('sheetLayer');
+    if(sl && sl.classList.contains('is-open')){
+      var sc = sl.querySelector('.sheet .text-btn');
+      if(sc) sc.click();
+      return true;
+    }
+    var rec = document.querySelector('.view-records');
+    if(rec && rec.classList.contains('is-active')){
+      var tab = document.querySelector('.tab[data-tab="calc"]');
+      if(tab) tab.click();
+      return true;
+    }
+    return false;
+  };
+
+  /* ---------- 首次使用引导 ---------- */
+  var ONBOARD_TOTAL = 3;
+  function renderOnboarding(){
+    $$('#onboarding .onboard-step').forEach(function(step){
+      step.classList.toggle('is-active', Number(step.getAttribute('data-step')) === state.onboardStep);
+    });
+    $$('#onboardDots i').forEach(function(dot, i){
+      dot.classList.toggle('is-on', i === state.onboardStep);
+    });
+    els.onboardNext.textContent = state.onboardStep >= ONBOARD_TOTAL - 1 ? '开始使用' : '下一步';
+    var body = document.querySelector('.onboard-body');
+    if(body) body.scrollTop = 0;
+  }
+  function showOnboarding(step){
+    state.onboardStep = step || 0;
+    renderOnboarding();
+    els.onboarding.classList.add('is-open');
+    els.onboarding.setAttribute('aria-hidden', 'false');
+  }
+  function finishOnboarding(){
+    els.onboarding.classList.remove('is-open');
+    els.onboarding.setAttribute('aria-hidden', 'true');
+    try{ localStorage.setItem(ONBOARD_KEY, 'done'); }catch(e){}
+  }
+  els.onboardNext.addEventListener('click', function(){
+    if(state.onboardStep < ONBOARD_TOTAL - 1){
+      state.onboardStep++;
+      renderOnboarding();
+    }else{
+      finishOnboarding();
+    }
+  });
+  els.onboardSkip.addEventListener('click', finishOnboarding);
+  els.showGuideBtn.addEventListener('click', function(){ showOnboarding(0); });
+
+  /* ---------- 页签 ---------- */
+  function setTab(tab){
+    els.viewCalc.classList.toggle('is-active', tab === 'calc');
+    els.viewRecords.classList.toggle('is-active', tab === 'records');
+    $$('.tab').forEach(function(b){
+      b.classList.toggle('is-on', b.getAttribute('data-tab') === tab);
+    });
+    els.tabPill.classList.toggle('is-records', tab === 'records');
+    if(tab === 'records'){ renderRecords(); refreshCloudUI(); }
+  }
+  $$('.tab').forEach(function(b){
+    b.addEventListener('click', function(){ setTab(b.getAttribute('data-tab')); });
+  });
+
+  /* ---------- 启动 ---------- */
+  function applySafeInsets(){
+    var top = 0, bottom = 0;
+    if(hasAndroid('getSafeInsets')){
+      var raw = callAndroid('getSafeInsets');
+      if(raw){
+        try{
+          var i = JSON.parse(raw);
+          if(typeof i.top === 'number'){ top = i.top; document.documentElement.style.setProperty('--safe-top', top + 'px'); }
+          if(typeof i.bottom === 'number'){ bottom = i.bottom; document.documentElement.style.setProperty('--safe-bottom', bottom + 'px'); }
+        }catch(e){}
+      }
+    }else{
+      var cs = getComputedStyle(document.documentElement);
+      top = parseFloat(cs.getPropertyValue('--safe-top')) || 0;
+      bottom = parseFloat(cs.getPropertyValue('--safe-bottom')) || 0;
+    }
+    var available = window.innerHeight - top - bottom;
+    document.documentElement.classList.toggle('safe-tight', available < 760);
+  }
+  applySafeInsets();
+  setTimeout(applySafeInsets, 350);
+  setTimeout(applySafeInsets, 1200);
+  window.addEventListener('resize', applySafeInsets);
+
+  setMotion(motionOn(), false);
+  state.data = loadData();
+  persist();
+  renderProduct();
+  updatePrice();
+  updateBadge();
+  renderRecords();
+  refreshCloudUI();
+
+  try{
+    if(localStorage.getItem(ONBOARD_KEY) !== 'done'){
+      setTimeout(function(){ showOnboarding(0); }, 450);
+    }
+  }catch(e){}
+
+  setInterval(function(){
+    updateClock();
+    if(els.viewRecords.classList.contains('is-active')) renderRecords();
+  }, 60000);
+})();
+</script>
+</body>
+</html>

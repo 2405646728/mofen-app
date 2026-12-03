@@ -1,0 +1,6 @@
+{
+  "versionCode": 3,
+  "versionName": "1.2.0",
+  "apkUrl": "https://github.com/2405646728/mofen-app/releases/latest/download/mofen-app.apk",
+  "notes": "1. 修复顶部状态栏、底部导航栏遮挡，全面屏安全区适配。\n2. 新增每日记录云端备份：每晚自动上传到私有仓库，按日期归档。\n3. 记录页新增云端备份设置和立即备份。\n4. 在线更新切换到 GitHub。"
+}

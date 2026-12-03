@@ -1,0 +1,23 @@
+@media (max-height: 740px){
+  .calc-main{gap:6px!important;padding-bottom:4px!important}
+  .product-hero{height:106px!important}
+  .ph-pic-wrap{width:86px!important;height:86px!important;right:10px!important}
+  .ph-ring{inset:-3px!important}
+  .ph-pic{width:78px!important;height:78px!important}
+  .ph-pic svg{width:72px!important;height:72px!important}
+  .ph-name{font-size:24px!important;margin-bottom:3px!important}
+  .ph-kicker{font-size:6.5px!important;margin-bottom:3px!important}
+  .ph-kicker .ph-index{font-size:5.5px!important;padding:1px 4px!important}
+  .ph-rate b{font-size:14px!important}
+  .ph-bottom{margin-top:5px!important}
+  .price-panel{padding:11px 18px 10px!important}
+  #priceMain{font-size:46px!important}
+  .price-sub{font-size:9.5px!important;min-height:12px!important}
+  .pay-seg{height:40px!important}
+  .pay-opt{font-size:11px!important}
+  .weight-display{height:48px!important}
+  #weightDisplay{font-size:28px!important}
+  .key{height:44px!important;font-size:20px!important}
+  .key-back svg{width:20px;height:20px!important}
+  .calc-main > .primary-btn{height:44px!important;font-size:14px!important}
+}

@@ -1,0 +1,23 @@
+# 签名 / 安装包
+mofen.keystore
+*.keystore
+*.jks
+*.apk
+*.idsig
+
+# 构建产物
+android-build/build/
+android-build/gen/
+
+# 本机工具 / 登录态
+tools/gh-download/
+tools/gh_login*.py
+tools/__pycache__/
+secrets/
+local.properties
+
+# 旧原型 / 截图
+screenshots/
+prototype-v1.html
+prototype-variants.html
+update-example.json
