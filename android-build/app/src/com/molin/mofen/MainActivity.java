@@ -27,6 +27,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.CheckBox;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -63,7 +64,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         Window window = getWindow();
-        // 全屏绘制：内容延伸到状态栏/导航栏后面，再由网页层按实际 insets 留白。
+        // 全屏背景 + 系统栏透明；WebView 再按真实 insets 内缩，避免状态栏盖住内容。
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.setDecorFitsSystemWindows(false);
         }
@@ -81,25 +82,6 @@ public class MainActivity extends Activity {
             flags |= View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
         }
         window.getDecorView().setSystemUiVisibility(flags);
-
-        final View decor = window.getDecorView();
-        decor.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
-            @Override
-            public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
-                safeTopPx = insets.getStableInsetTop();
-                safeBottomPx = insets.getStableInsetBottom();
-                int sysBottom = insets.getSystemWindowInsetBottom();
-                int cap = Math.round(getResources().getDisplayMetrics().density * 120f);
-                if (safeBottomPx == 0 && sysBottom > 0 && sysBottom <= cap) {
-                    safeBottomPx = sysBottom;
-                }
-                if (safeTopPx == 0) {
-                    safeTopPx = insets.getSystemWindowInsetTop();
-                }
-                return insets;
-            }
-        });
-        decor.requestApplyInsets();
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.rgb(247, 246, 243));
@@ -119,7 +101,38 @@ public class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient());
         webView.addJavascriptInterface(new MolinBridge(), "MolinAndroid");
 
-        setContentView(webView);
+        final FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(Color.rgb(247, 246, 243));
+        final FrameLayout.LayoutParams webParams = new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT);
+        root.addView(webView, webParams);
+        setContentView(root);
+
+        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                int top = insets.getStableInsetTop();
+                int bottom = insets.getStableInsetBottom();
+                int sysTop = insets.getSystemWindowInsetTop();
+                int sysBottom = insets.getSystemWindowInsetBottom();
+                if (top == 0) top = sysTop;
+                int cap = Math.round(getResources().getDisplayMetrics().density * 120f);
+                if (bottom == 0 && sysBottom > 0 && sysBottom <= cap) bottom = sysBottom;
+                if (top == 0) top = systemBarHeight("status_bar_height");
+                if (bottom == 0) bottom = systemBarHeight("navigation_bar_height");
+                safeTopPx = top;
+                safeBottomPx = bottom;
+                if (webParams.topMargin != top || webParams.bottomMargin != bottom) {
+                    webParams.topMargin = top;
+                    webParams.bottomMargin = bottom;
+                    webView.setLayoutParams(webParams);
+                }
+                return insets;
+            }
+        });
+        root.requestApplyInsets();
+
         webView.loadUrl("file:///android_asset/app.html");
 
         webView.postDelayed(new Runnable() {
@@ -168,17 +181,8 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getSafeInsets() {
-            float density = getResources().getDisplayMetrics().density;
-            int topDp = Math.round(safeTopPx / density);
-            int bottomDp = Math.round(safeBottomPx / density);
-            try {
-                JSONObject o = new JSONObject();
-                o.put("top", topDp);
-                o.put("bottom", bottomDp);
-                return o.toString();
-            } catch (Exception e) {
-                return "{\"top\":0,\"bottom\":0}";
-            }
+            // WebView 已经在原生层按系统栏 insets 内缩，网页层不再重复留白。
+            return "{\"top\":0,\"bottom\":0}";
         }
 
         @JavascriptInterface
@@ -283,7 +287,7 @@ public class MainActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (Exception e) {
-            return "1.2.1";
+            return "1.2.2";
         }
     }
 
@@ -363,6 +367,11 @@ public class MainActivity extends Activity {
 
     private int dp(int value) {
         return Math.round(getResources().getDisplayMetrics().density * value);
+    }
+
+    private int systemBarHeight(String name) {
+        int id = getResources().getIdentifier(name, "dimen", "android");
+        return id > 0 ? getResources().getDimensionPixelSize(id) : 0;
     }
 
     private void showUpdateDialog(final boolean manual, final int remoteCode,

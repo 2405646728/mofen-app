@@ -1387,6 +1387,34 @@
   body .pay-choice button.is-on[data-method="unpaid"]{background:#FFFFFF;border-color:#0B0B0B;color:#0B0B0B}
   body .detail-delete{margin-top:11px}
 
+  /* ===== 自定义确认框（WebView 里 window.confirm 不可靠） ===== */
+  body .confirm-layer{
+    position:absolute;inset:0;z-index:88;display:none;
+    align-items:center;justify-content:center;padding:0 28px;
+    background:rgba(8,8,8,.42);
+    -webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  }
+  body .confirm-layer.is-open{display:flex}
+  body .confirm-backdrop{position:absolute;inset:0}
+  body .confirm-card{
+    position:relative;z-index:1;
+    width:100%;max-width:330px;padding:20px 20px 16px;
+    background:#FFFFFF;border:1px solid #0B0B0B;border-radius:24px;
+    box-shadow:0 24px 60px rgba(0,0,0,.28);
+    animation:confirmIn .3s cubic-bezier(.2,.8,.2,1) both;
+  }
+  body .confirm-card .eyebrow{color:#8B8B84;margin-bottom:5px}
+  body .confirm-card h2{margin:0 0 8px;font-size:20px;line-height:1.25;letter-spacing:.4px;color:#0B0B0B}
+  body .confirm-card p:not(.eyebrow){margin:0;font-size:11.5px;line-height:1.65;color:#6F6F68}
+  body .confirm-actions{display:flex;gap:9px;margin-top:16px}
+  body .confirm-actions .text-btn{
+    flex:0 0 auto;width:auto;height:46px;padding:0 18px;
+    border:1px solid #DCDBD6;border-radius:14px;background:#FFFFFF;
+    color:#0B0B0B;font-size:11.5px;font-weight:600;
+  }
+  body .confirm-actions .primary-btn{flex:1;width:auto;height:46px;margin:0;font-size:13px}
+  @keyframes confirmIn{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+
   /* ===== 首次使用引导 ===== */
   body .onboarding{
     position:absolute;inset:0;z-index:85;display:none;flex-direction:column;
@@ -1781,7 +1809,7 @@ html.safe-tight .calc-main > .primary-btn{height:42px!important;font-size:13.5px
             </div>
 
             <div class="update-footer">
-              <span>MOLIN · 版本 <b id="appVersion">1.2.1</b></span>
+              <span>MOLIN · 版本 <b id="appVersion">1.2.2</b></span>
               <div class="footer-actions">
                 <button type="button" id="showGuideBtn">使用说明</button>
                 <button type="button" id="checkUpdateBtn">检查更新</button>
@@ -1936,6 +1964,19 @@ html.safe-tight .calc-main > .primary-btn{height:42px!important;font-size:13.5px
 
           <button type="button" class="detail-delete" id="detailDelete">删除这条记录</button>
           <button type="button" class="text-btn" data-detail-close>关闭</button>
+        </div>
+      </div>
+
+      <div class="confirm-layer" id="confirmLayer" aria-hidden="true">
+        <div class="confirm-backdrop" data-confirm-cancel></div>
+        <div class="confirm-card" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+          <p class="eyebrow">CONFIRM</p>
+          <h2 id="confirmTitle">确认删除</h2>
+          <p id="confirmText">—</p>
+          <div class="confirm-actions">
+            <button type="button" class="text-btn" id="confirmCancel">取消</button>
+            <button type="button" class="primary-btn" id="confirmOk">删除</button>
+          </div>
         </div>
       </div>
 
@@ -2095,6 +2136,11 @@ html.safe-tight .calc-main > .primary-btn{height:42px!important;font-size:13.5px
     cloudDisableBtn: $('#cloudDisableBtn'),
     openPatBtn: $('#openPatBtn'),
     copyRepoBtn: $('#copyRepoBtn'),
+    confirmLayer: $('#confirmLayer'),
+    confirmTitle: $('#confirmTitle'),
+    confirmText: $('#confirmText'),
+    confirmCancel: $('#confirmCancel'),
+    confirmOk: $('#confirmOk'),
     toast: $('#toast'),
     sparks: $('#sparks'),
     tabPill: $('#tabPill')
@@ -2809,13 +2855,13 @@ html.safe-tight .calc-main > .primary-btn{height:42px!important;font-size:13.5px
   els.detailDelete.addEventListener('click', function(){
     var rec = currentDetailRecord();
     if(!rec) return;
-    if(confirm('删除「' + rec.name + '」的这条记录？')){
+    showConfirm('删除记录', '删除「' + rec.name + '」的这笔记录？删除后不能恢复。', '删除', function(){
       state.data.records = state.data.records.filter(function(r){ return r.id !== rec.id; });
       persist();
       renderRecords();
       closeDetail();
       showToast('已删除记录');
-    }
+    });
   });
 
   /* ---------- 在线更新入口 ---------- */
@@ -2924,11 +2970,12 @@ html.safe-tight .calc-main > .primary-btn{height:42px!important;font-size:13.5px
     callAndroid('syncNow');
   });
   els.cloudDisableBtn.addEventListener('click', function(){
-    if(!confirm('关闭云备份？本机记录不会被删除。')) return;
-    callAndroid('clearCloudToken');
-    refreshCloudUI();
-    closeCloudSheet();
-    showToast('云备份已关闭');
+    showConfirm('关闭云备份', '关闭后本机记录不会删除，但不再自动上传。', '关闭云备份', function(){
+      callAndroid('clearCloudToken');
+      refreshCloudUI();
+      closeCloudSheet();
+      showToast('云备份已关闭');
+    });
   });
   window.__cloudTokenResult = function(res){
     els.cloudSaveBtn.disabled = false;
@@ -2949,7 +2996,34 @@ html.safe-tight .calc-main > .primary-btn{height:42px!important;font-size:13.5px
     showToast((res && res.message) || ((res && res.ok) ? '备份完成' : '备份失败'));
   };
 
+  /* ---------- 自定义确认框 ---------- */
+  var confirmAction = null;
+  function showConfirm(title, text, okLabel, action){
+    els.confirmTitle.textContent = title || '确认操作';
+    els.confirmText.textContent = text || '';
+    els.confirmOk.textContent = okLabel || '确定';
+    confirmAction = typeof action === 'function' ? action : null;
+    els.confirmLayer.classList.add('is-open');
+    els.confirmLayer.setAttribute('aria-hidden', 'false');
+  }
+  function closeConfirm(){
+    els.confirmLayer.classList.remove('is-open');
+    els.confirmLayer.setAttribute('aria-hidden', 'true');
+    confirmAction = null;
+  }
+  els.confirmCancel.addEventListener('click', closeConfirm);
+  els.confirmLayer.addEventListener('click', function(e){
+    if(e.target.closest('[data-confirm-cancel]')) closeConfirm();
+  });
+  els.confirmOk.addEventListener('click', function(){
+    var fn = confirmAction;
+    closeConfirm();
+    if(fn) fn();
+  });
+
   window.__androidBack = function(){
+    var cf = document.getElementById('confirmLayer');
+    if(cf && cf.classList.contains('is-open')){ closeConfirm(); return true; }
     var cl = document.getElementById('cloudLayer');
     if(cl && cl.classList.contains('is-open')){
       closeCloudSheet();
@@ -3078,7 +3152,7 @@ html.safe-tight .calc-main > .primary-btn{height:42px!important;font-size:13.5px
       bottom = parseFloat(cs.getPropertyValue('--safe-bottom')) || 0;
     }
     var available = window.innerHeight - top - bottom;
-    document.documentElement.classList.toggle('safe-tight', available < 760);
+    document.documentElement.classList.toggle('safe-tight', available < 766);
   }
   applySafeInsets();
   setTimeout(applySafeInsets, 350);
