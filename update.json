@@ -1,6 +1,6 @@
 {
-  "versionCode": 3,
-  "versionName": "1.2.0",
+  "versionCode": 4,
+  "versionName": "1.2.1",
   "apkUrl": "https://github.com/2405646728/mofen-app/releases/latest/download/mofen-app.apk",
-  "notes": "1. 修复顶部状态栏、底部导航栏遮挡，全面屏安全区适配。\n2. 新增每日记录云端备份：每晚自动上传到私有仓库，按日期归档。\n3. 记录页新增云端备份设置和立即备份。\n4. 在线更新切换到 GitHub。"
+  "notes": "1. 计价 / 记录切换加入滑动动效，不再闪一下。\n2. 更新弹窗显示当前版本、最新版本和本次更新内容。\n3. 不强制更新，可选择“下次更新”。\n4. 启动时发现新版本会提示，可勾选“这次更新不再提醒”；手动检查更新不受影响。"
 }
