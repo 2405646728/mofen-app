@@ -119,13 +119,33 @@ public class MainActivity extends Activity {
                 if (top == 0) top = sysTop;
                 int cap = Math.round(getResources().getDisplayMetrics().density * 120f);
                 if (bottom == 0 && sysBottom > 0 && sysBottom <= cap) bottom = sysBottom;
+
+                // Android 11+ 用 systemBars 的现代 insets（手势小白条也能取到），
+                // 反射调用避免低版本类加载问题。
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    try {
+                        Class<?> type = Class.forName("android.view.WindowInsets$Type");
+                        int mask = ((Integer) type.getMethod("systemBars").invoke(null)).intValue();
+                        Object bars = WindowInsets.class.getMethod("getInsets", int.class)
+                                .invoke(insets, mask);
+                        Class<?> insetsClass = Class.forName("android.graphics.Insets");
+                        int t = insetsClass.getField("top").getInt(bars);
+                        int b = insetsClass.getField("bottom").getInt(bars);
+                        if (t > 0) top = t;
+                        if (b > 0) bottom = b;
+                    } catch (Exception ignored) {}
+                }
+
                 if (top == 0) top = systemBarHeight("status_bar_height");
                 if (bottom == 0) bottom = systemBarHeight("navigation_bar_height");
                 safeTopPx = top;
                 safeBottomPx = bottom;
-                if (webParams.topMargin != top || webParams.bottomMargin != bottom) {
+
+                // 顶部在原生层内缩；底部保持延伸到导航栏后面，由 tabbar 自己
+                // 按 --safe-bottom 留白并把背景铺到小白条区域。
+                if (webParams.topMargin != top || webParams.bottomMargin != 0) {
                     webParams.topMargin = top;
-                    webParams.bottomMargin = bottom;
+                    webParams.bottomMargin = 0;
                     webView.setLayoutParams(webParams);
                 }
                 return insets;
@@ -181,8 +201,17 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getSafeInsets() {
-            // WebView 已经在原生层按系统栏 insets 内缩，网页层不再重复留白。
-            return "{\"top\":0,\"bottom\":0}";
+            // 顶部已在原生层内缩；底部仍延伸到导航栏后面，返回 bottom 供 tabbar 留白。
+            float density = getResources().getDisplayMetrics().density;
+            int bottomDp = Math.round(safeBottomPx / density);
+            try {
+                JSONObject o = new JSONObject();
+                o.put("top", 0);
+                o.put("bottom", bottomDp);
+                return o.toString();
+            } catch (Exception e) {
+                return "{\"top\":0,\"bottom\":0}";
+            }
         }
 
         @JavascriptInterface
@@ -287,7 +316,7 @@ public class MainActivity extends Activity {
         try {
             return getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (Exception e) {
-            return "1.2.2";
+            return "1.2.3";
         }
     }
 
